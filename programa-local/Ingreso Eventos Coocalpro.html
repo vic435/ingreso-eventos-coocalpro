@@ -178,7 +178,7 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
 <section id="v-eventos" class="view">
   <div class="head">
     <div><h1>Eventos</h1><p class="sub">Crea cada evento con su formulario y su valor. Luego elige uno para inscribir, verificar pagos y registrar el ingreso.</p></div>
-    <div class="row"><button class="btn" id="instBtn" type="button" hidden>Instalar en este computador</button><button class="btn" id="bkBtn" type="button">Copia de seguridad</button><button class="btn pri" id="nuevoEv" type="button">Nuevo evento</button></div>
+    <div class="row"><button class="btn" id="instBtn" type="button" hidden>Instalar en este computador</button><button class="btn" id="bkBtn" type="button">Copia de seguridad</button><button class="btn" id="ejBtn" type="button">Evento de ejemplo</button><button class="btn pri" id="nuevoEv" type="button">Nuevo evento</button></div>
   </div>
   <div id="evList" class="evgrid"></div>
   <input type="file" id="bkFile" accept=".json,application/json" hidden>
@@ -501,6 +501,85 @@ $('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(
     closeM();toast(`Base de asociados cargada: ${L.length.toLocaleString('es-CO')} personas.`)}};
 $('#asoDel').onclick=async()=>{if(!await ask(`¿Borrar la base de ${ASO.size.toLocaleString('es-CO')} asociados? Las inscripciones ya hechas no cambian.`,'Borrar base'))return;for(const id of [...asoIds])await put('delete','asociados/'+id);toast('Base de asociados borrada.')};
 
+/* ---------- EVENTO DE EJEMPLO (para pruebas y capacitación) ---------- */
+async function bannerEjemplo(fechaT,conLogo=true){const c=document.createElement('canvas');c.width=1600;c.height=520;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,1600,520);gr.addColorStop(0,'#044593');gr.addColorStop(1,'#022a5c');g.fillStyle=gr;g.fillRect(0,0,1600,520);
+  g.globalAlpha=.13;g.fillStyle='#fff';for(let i=0;i<16;i++){g.beginPath();g.arc(1180+((i*137)%400),40+((i*89)%400),18+(i*11)%60,0,7);g.fill()}g.globalAlpha=1;
+  g.fillStyle='#9fbb33';g.fillRect(0,476,1600,44);
+  g.fillStyle='#fff';g.beginPath();if(g.roundRect)g.roundRect(70,56,430,170,18);else g.rect(70,56,430,170);g.fill();
+  if(conLogo&&LOGO.complete&&LOGO.naturalWidth){const h=134,w=Math.min(400,LOGO.naturalWidth*h/LOGO.naturalHeight);g.drawImage(LOGO,70+(430-w)/2,74,w,w*LOGO.naturalHeight/LOGO.naturalWidth)}
+  else{g.fillStyle='#044593';g.font='700 64px Ubuntu,sans-serif';g.fillText('COOCALPRO',98,165)}
+  g.fillStyle='#9fbb33';g.font='700 34px Ubuntu,sans-serif';g.fillText('EVENTO DE EJEMPLO',72,300);
+  g.fillStyle='#fff';g.font='700 80px Ubuntu,sans-serif';g.fillText('Fiesta de fin de año',68,388);
+  g.font='34px Ubuntu,sans-serif';g.fillStyle='#d8e3f2';g.fillText(fechaT+' · 6:00 p. m. · Sede principal Coocalpro',72,446);
+  try{return await new Promise((ok,ko)=>{try{c.toBlob(b=>b?ok(b):ko(),'image/jpeg',.88)}catch(e){ko(e)}})}catch{return conLogo?bannerEjemplo(fechaT,false):null}}
+const EJ_PER=[
+ // nombre, documento, celular, correo, asociado, acompañantes, oficina, pago, ingreso(min atrás, punto, acomp. que entraron), refrigerio, origen, código enviado
+ ['Ana María Torres','900000001','3000000001','ana.torres@ejemplo.com',true,[['Juan Torres','900000101'],['Sofía Torres','']],'Principal',{estado:'verificado',medio:'PSE',ref:'PSE-48213'},[52,'Puerta 1',2],true,'inscripcion','WhatsApp'],
+ ['Carlos Pérez','900000002','3000000002','',true,[],'Sucursal Norte',{estado:'verificado',medio:'Ventanilla',ref:'Recibo 1520'},[38,'Puerta 2',0],false,'inscripcion','Mensaje de texto'],
+ ['Luz Marina Gómez','900000003','3000000003','luz.gomez@ejemplo.com',false,[['Pedro Gómez','900000103']],'Principal',{estado:'pendiente',medio:'Davivienda (cuenta de ahorros)',ref:'Transferencia 8891'},null,false,'inscripcion','Correo'],
+ ['Jorge Ramírez','900000004','3000000004','',false,[],'Sucursal Sur',{estado:'pendiente',medio:'',ref:''},null,false,'inscripcion',''],
+ ['Gloria Restrepo','900000005','3000000005','',true,[],'Principal',{estado:'cortesia',medio:'Cortesía (sin pago)',ref:'Invitada de gerencia'},[24,'Puerta 1',0],true,'inscripcion','WhatsApp'],
+ ['Andrés Castaño','900000006','3000000006','andres.castano@ejemplo.com',true,[['Valentina Castaño','900000106']],'Sucursal Norte',{estado:'verificado',medio:'Banco de Bogotá (cuenta corriente)',ref:'Consignación 77120'},null,false,'inscripcion','WhatsApp'],
+ ['Diana Ospina','900000007','3000000007','diana.ospina@ejemplo.com',false,[],'Sucursal Sur',{estado:'verificado',medio:'Susuerte',ref:'Giro 30455'},null,false,'importado',''],
+ ['Ricardo Mejía','900000008','3000000008','',false,[],'Principal',{estado:'verificado',medio:'PSE',ref:'PSE-50177'},[11,'Puerta 2',0],true,'puerta',''],
+ ['Paola Vargas','900000009','','paola.vargas@ejemplo.com',true,[],'Sucursal Norte',{estado:'pendiente',medio:'',ref:''},null,false,'inscripcion',''],
+ ['Hernán Zapata','900000010','3000000010','',false,[['Martha Zapata','']],'Sucursal Sur',{estado:'verificado',medio:'PSE',ref:'PSE-50301'},null,false,'inscripcion','WhatsApp']];
+const EJ_COD=['EJM2A3','EJM3B4','EJM4C5','EJM5D6','EJM6E7','EJM7F8','EJM8G9','EJM9H2','EJMA2K','EJMB3P'];
+const EJ_ASO=['900000001|Ana María Torres|Activo','900000002|Carlos Pérez|Activo','900000005|Gloria Restrepo|Activo','900000006|Andrés Castaño|Activo','900000009|Paola Vargas|Activo','900000010|Hernán Zapata|Retirado','900000020|Marta Lucía Henao|Activo'];
+async function crearEjemplo(){if(!db)return;const ya=EV.find(e=>e.ejemplo);if(ya){toast('Ya existe el evento de ejemplo. Bórralo si quieres crearlo de nuevo.');pick(ya.id);return}
+  if(!await ask('Se creará un evento de ejemplo completo: imagen, preguntas, tarifa de asociados, refrigerio y 10 personas ficticias con pagos, ingresos y entregas. Sirve para probar todo y se borra con un botón. ¿Crearlo?','Crear ejemplo'))return;
+  const bt=$('#ejBtn');bt.disabled=true;bt.textContent='Creando ejemplo…';
+  try{const d=new Date();d.setDate(d.getDate()+10);const fecha=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    let imagen='';if(AS){try{const bl=await bannerEjemplo(fechaTxt(fecha));if(bl)imagen=(await AS.upload(bl,{type:'image/jpeg'})).id}catch{}}
+    const id='ejemplo-'+Date.now().toString(36),ahora=Date.now();
+    const e={nombre:'EJEMPLO · Fiesta de fin de año',fecha,hora:'18:00',lugar:'Sede principal Coocalpro',valor:30000,valorAso:15000,valorAcomp:10000,cupo:60,maxAcomp:3,kitNombre:'Refrigerio',kitAcomp:true,
+      campos:[{id:'c1',label:'¿Es asociado(a) de la cooperativa?',tipo:'si_no',opciones:[],req:false},{id:'c2',label:'Oficina',tipo:'opciones',opciones:['Principal','Sucursal Norte','Sucursal Sur'],req:true},{id:'c3',label:'¿Alguna restricción alimentaria?',tipo:'texto',opciones:[],req:false}],
+      cerrado:false,imagen,ejemplo:true,creado:new Date().toISOString()};
+    if(!await put('set','eventos/'+id,e))throw 0;
+    if(!ASO.size)await put('set','asociados/lote-ejemplo',{items:EJ_ASO,fecha:new Date().toISOString(),por:me,ejemplo:true});
+    for(let i=0;i<EJ_PER.length;i++){const[nombre,documento,celular,correo,aso,ac,ofi,pg,ing,kit,origen,env]=EJ_PER[i];const acomp=ac.map(([n,dd])=>({nombre:n,documento:dd}));
+      const hc=new Date(ahora-(EJ_PER.length-i)*86400000/3).toISOString(),t=total(e,acomp.length,aso);
+      const rec={eventoId:id,codigo:EJ_COD[i],nombre,documento,docN:documento,celular,correo,extra:{c1:aso?'Sí':'No',c2:ofi,c3:i===0?'Vegetariana':''},acomp,asociado:aso,
+        pago:{...pg,valor:t,...(pg.estado==='verificado'||pg.estado==='cortesia'?{por:me,fechaVer:hc}:{})},
+        ingreso:ing?{hora:new Date(ahora-ing[0]*60000).toISOString(),por:me,acompIn:ing[2],punto:ing[1]}:null,
+        kit:kit&&ing?{n:1+ing[2],hora:new Date(ahora-ing[0]*60000+90000).toISOString(),por:me,punto:ing[1]}:null,
+        autoriza:{fecha:hc,por:me,via:origen},origen,creado:hc,creadoPor:me,...(env?{enviado:{via:env,fecha:hc,por:me}}:{})};
+      if(!await put('set','inscritos/'+id+'-'+(i+1),rec))throw 0}
+    pick(id);toast('Evento de ejemplo creado.');guiaEjemplo()}
+  catch{toast('No se pudo crear todo el ejemplo. Revisa la conexión e intenta de nuevo.')}
+  bt.disabled=false;bt.textContent='Evento de ejemplo'}
+$('#ejBtn').onclick=crearEjemplo;
+function guiaEjemplo(){modal(`<h2>Cómo probar con el evento de ejemplo</h2>
+<p class=muted>Las 10 personas son ficticias. Sus documentos van de <b>900000001</b> a <b>900000010</b>. Escríbelos en Puerta (modo <b>Documento o nombre</b>) o en Inscripción.</p>
+<div class=guiaa><h3>Puerta: registrar ingreso</h3><p class=muted style="font-size:14px">Cada persona entra una sola vez: si la escaneas de nuevo, sale en rojo.</p><ul>
+<li><b>900000106</b>: es el documento de Valentina, acompañante de Andrés. Encuentra al titular → <b>verde</b>, entran los dos.</li>
+<li><b>900000004</b> (Jorge): <b>ámbar</b>, debe el pago. Prueba <b>Registrar pago y dar ingreso</b>.</li>
+<li><b>900000003</b> (Luz Marina): ámbar, dice que pagó por Davivienda pero falta verificar.</li>
+<li><b>900000001</b> (Ana): <b>rojo</b>, ya había ingresado.</li>
+<li>Código <b>EJM8G9</b> (Diana) → verde. Parte de un nombre, como <b>zapata</b> (Hernán) → verde.</li>
+<li><b>12345678</b>: nadie lo tiene → <b>No está inscrito</b>, con el botón para inscribir en la puerta.</li></ul>
+<h3>Puerta: entregar refrigerio</h3><ul>
+<li>Toca <b>Entregar Refrigerio</b> arriba.</li>
+<li><b>900000002</b> (Carlos): entró pero no ha recibido → verde, entrega 1.</li>
+<li><b>900000005</b> (Gloria): ya recibió → rojo.</li>
+<li><b>900000009</b> (Paola): no ha entrado → ámbar.</li></ul>
+<h3>Inscripción</h3><ul>
+<li>Documento <b>900000020</b>: aparece como <b>asociada activa</b> (Marta Lucía Henao) y el total baja a la tarifa de asociado.</li>
+<li><b>900000010</b>: asociado <b>retirado</b>, paga tarifa completa.</li>
+<li>Agrega un acompañante sin nombre, o deja sin marcar la autorización de datos: no deja guardar.</li>
+<li><b>Enviar código</b> en cualquier persona: mira la imagen del evento arriba del QR y descarga la imagen.</li></ul>
+<h3>Lo demás</h3><ul>
+<li><b>Pagos</b>: 3 por verificar y el botón <b>Recordar pagos pendientes</b>.</li>
+<li><b>Asistencia</b>: llegadas por hora, por puerta, refrigerios entregados y los Excel.</li>
+<li><b>Personas</b>: la base de asociados de ejemplo y el historial de cada persona.</li></ul>
+<p>Cuando termines, en <b>Eventos</b> toca <b>Borrar ejemplo</b>: se borran el evento, sus personas y los asociados de ejemplo.</p></div>`)}
+async function borrarEjemplo(id){const e=EV.find(x=>x.id===id);if(!e?.ejemplo)return;
+  if(!await ask('¿Borrar el evento de ejemplo con todas sus personas, pagos, ingresos y entregas? Tus eventos reales no se tocan.','Borrar ejemplo'))return;
+  try{const s=await db.collection('inscritos').where('eventoId','==',id).get();let n=0;for(const d of s.docs){await put('delete','inscritos/'+d.id);if(++n%5===0)toast(`Borrando… ${n} de ${s.size}`)}
+    if(asoIds.includes('lote-ejemplo'))await put('delete','asociados/lote-ejemplo');
+    await put('delete','eventos/'+id);if(cur===id)pick(null);toast('Evento de ejemplo borrado.')}catch{toast('No se pudo borrar todo. Intenta de nuevo.')}}
+
 /* ---------- imagen de encabezado del evento ---------- */
 const okImg=e=>!!(e&&e.imagen&&/^[A-Za-z0-9_-]{8,64}$/.test(e.imagen));
 const evImgSrc=e=>'/_blob/'+e.imagen;
@@ -517,10 +596,12 @@ function rEventos(){const el=$('#evList');
     <div class=date>${esc(fechaTxt(e.fecha))}${e.hora?' · '+esc(e.hora):''}${e.cerrado?' · <span class="tag bad">Inscripciones cerradas</span>':''}</div>
     <h3>${esc(e.nombre)}</h3>${e.lugar?`<p class=muted>${esc(e.lugar)}</p>`:''}
     <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(e.valorAso!==''&&e.valorAso!=null?' (asociados '+esc(money(e.valorAso))+')':'')+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} · ${Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes'}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}${e.kitNombre?' · Entrega: '+esc(e.kitNombre):''}</p>
-    <div class=row style="margin-top:6px"><button class="btn sm ghost" data-ed="${esc(e.id)}" type=button>Editar</button><button class="btn sm ghost" data-dup="${esc(e.id)}" type=button>Duplicar</button><button class="btn sm ghost" data-del="${esc(e.id)}" type=button>Eliminar</button></div></div>
+    <div class=row style="margin-top:6px"><button class="btn sm ghost" data-ed="${esc(e.id)}" type=button>Editar</button><button class="btn sm ghost" data-dup="${esc(e.id)}" type=button>Duplicar</button>${e.ejemplo?`<button class="btn sm" data-ejg type=button>Guía de pruebas</button><button class="btn sm ghost" data-ejdel="${esc(e.id)}" type=button>Borrar ejemplo</button>`:`<button class="btn sm ghost" data-del="${esc(e.id)}" type=button>Eliminar</button>`}</div></div>
     <div class=tks><button class="btn pri" data-go=puerta data-id="${esc(e.id)}" type=button>Puerta</button><button class=btn data-go=inscribir data-id="${esc(e.id)}" type=button>Inscribir</button><button class=btn data-go=pagos data-id="${esc(e.id)}" type=button>Pagos</button><button class=btn data-go=asistencia data-id="${esc(e.id)}" type=button>Asistencia</button></div></article>`).join('')}
 $('#evList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)return pick(b.dataset.id,b.dataset.go);
+  if(b.dataset.ejg!==undefined)return guiaEjemplo();
+  if(b.dataset.ejdel)return borrarEjemplo(b.dataset.ejdel);
   if(b.dataset.ed)return evForm(EV.find(x=>x.id===b.dataset.ed));
   if(b.dataset.dup){const o=EV.find(x=>x.id===b.dataset.dup);return evForm({...o,id:null,nombre:o.nombre+' (copia)',fecha:'',cerrado:false})}
   if(b.dataset.del){const o=EV.find(x=>x.id===b.dataset.del);let n=0;try{n=(await db.collection('inscritos').where('eventoId','==',o.id).limit(1000).get()).size}catch{}
@@ -761,7 +842,7 @@ function rRes(nuevo){const el=$('#res');const r=last;
     <div class=dt>${n>1?'Titular y '+(n-1)+' acompañante'+(n>2?'s':''):'Solo el titular'}${p.ingreso?'':' · no tenía ingreso registrado'}</div>
     <div class=row><button class="btn ghost" data-kundo type=button>Deshacer entrega</button></div><small class=muted>Entregado ${esc(hora(p.kit?.hora))} en ${esc(p.kit?.punto||'')}</small></div>`}
   else if(r.t==='kya'){if(!p.kit){el.innerHTML='';return}el.innerHTML=`<div class="card c-bad${cls}"><div class=st>Ya recibió ${esc(e.kitNombre||'kit')}</div><div class=nm>${esc(p.nombre)}</div>
-    <div class=dt>Se le entregaron <b>${esc(p.kit.n)}</b> a las <b>${esc(hora(p.kit.hora))}</b> en ${esc(p.kit.punto||'—')}${p.kit.por?', por <span data-uid="'+esc(p.kit.por)+'">otra persona del equipo</span>':''}.</div>
+    <div class=dt>Recibió <b>${esc(p.kit.n)}</b> a las <b>${esc(hora(p.kit.hora))}</b> en ${esc(p.kit.punto||'—')}${p.kit.por?', por <span data-uid="'+esc(p.kit.por)+'">otra persona del equipo</span>':''}.</div>
     <p>No entregues otra vez. Si fue un error, anula la entrega anterior.</p><div class=row><button class="btn ghost" data-kundo type=button>Anular la entrega anterior</button></div></div>`}
   else if(r.t==='kno'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No ha registrado ingreso</div><div class=nm>${esc(p.nombre)}</div>
     <p>Está inscrito, pero no aparece que haya entrado al evento.</p><div class=row><button class="btn pri" data-kin type=button>Registrar ingreso y entregar</button><button class=btn data-kforce type=button>Entregar de todas formas</button></div></div>`}
@@ -887,6 +968,7 @@ $('#ayudaBtn').onclick=()=>modal(`<h2>Cómo usar Ingreso a eventos</h2>
 <li><b>Asistencia</b>: quién vino y quién no, llegadas por hora y por puerta. Descarga el <b>Excel completo</b> (trae una hoja de resumen).</li>
 <li><b>Personas</b>: la base de todos los eventos, con cuántas veces ha asistido cada quien.</li>
 <li><b>Copia de seguridad</b> (en Eventos): descárgala de vez en cuando.</li></ol>
+<h3>Para practicar</h3><p>En Eventos toca <b>Evento de ejemplo</b>: crea un evento completo con personas ficticias y una guía de pruebas. Se borra con <b>Borrar ejemplo</b>.</p>
 <h3>Dónde quedan los datos</h3><p>Todo se guarda en <b>este computador</b>, dentro del navegador. No necesita internet para inscribir ni para registrar ingresos. Descarga la <b>Copia de seguridad</b> (en Eventos) al menos una vez por evento: con ella pasas los datos a otro computador (Restaurar) o los recuperas si algo falla. No borres los datos de navegación de Chrome o Edge sin tener una copia.</p></div>`);
 
 /* ---------- Excel (SheetJS bajo demanda) ---------- */
