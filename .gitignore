@@ -1,0 +1,3 @@
+servidor/data/
+__pycache__/
+*.pyc

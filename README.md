@@ -27,3 +27,20 @@ Los datos se quedan en el navegador del equipo donde se usa. Descarga una **Copi
 
 1. Publica el cambio en Claude.
 2. Ejecuta `python programa-local/construir.py` para actualizar la versión local.
+
+## Versión servidor (VPS)
+
+La carpeta `servidor/` es la versión con servidor propio: usuarios con contraseña, base de datos SQLite y cambios en tiempo real entre todos los equipos.
+
+| Archivo | Qué es |
+|---|---|
+| `servidor/app.py` | El servidor (FastAPI): documentos, usuarios, sesiones, archivos y cambios en vivo. |
+| `servidor/motor-servidor.js` | Conecta la app con el servidor: inicio de sesión, usuarios y datos en vivo. |
+| `servidor/construir.py` | Genera `servidor/static/` a partir de `index.html`: `python servidor/construir.py` |
+| `servidor/Dockerfile` | Imagen del servidor. |
+| `servidor/traefik-ingreso-eventos.yml` | Ruta de Traefik (EasyPanel) para el dominio. |
+
+En la VPS:
+- Código: `/opt/ingreso-eventos` · Datos (base de datos y archivos): `/var/lib/ingreso-eventos`
+- Contenedor `ingreso-eventos` en `172.17.0.1:8010`, ruta en `/etc/easypanel/traefik/config/ingreso-eventos.yml`
+- Actualizar: `python servidor/construir.py`, copiar `servidor/` a `/opt/ingreso-eventos`, `docker build -t ingreso-eventos:latest .` y volver a crear el contenedor con el mismo `docker run`.

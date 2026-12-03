@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ingreso a eventos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: taquilla de cooperativa: clara, rápida, sin adornos; cada pantalla hace una sola cosa.
+IDEA: la boleta de entrada con su talón: cada inscrito es una boleta y la puerta la corta.
+PICTURE: la pantalla de puerta: un lector grande y la boleta-resultado a todo ancho en verde, ámbar o rojo.
+COLOUR and TYPE: marca Coocalpro: azul #044593, verde #9fbb33, pizarra #536b85, paneles blancos; Ubuntu.
+LAYOUT: barra negra con el evento activo y pestañas; columna de 1180px; tablas regladas.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f6,#0c1626);--panel:light-dark(#fff,#13203a);--ink:light-dark(#0f1e33,#e9eef6);
+--mut:light-dark(#536b85,#9fb2c9);--line:light-dark(#cfd8e4,#2a3a57);--acc:light-dark(#044593,#3d7fd6);--acc2:light-dark(#03356f,#6a9de3);--grn:#9fbb33;
+--ok:light-dark(#5a7413,#b3cf4a);--okbg:light-dark(#eef5d6,#1f2b0d);--warn:light-dark(#9a6a00,#e3b23c);--warnbg:light-dark(#fbf0d2,#33290f);
+--bad:light-dark(#b3261e,#ef6b5f);--badbg:light-dark(#fbe3e0,#3a1a17);--top:#044593}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Ubuntu,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4vw,44px);font-weight:800}h2{font-size:20px}h3{font-size:20px}
+p{margin:.3em 0}.muted{color:var(--mut)}.sub{color:var(--mut);max-width:62ch}
+[hidden]{display:none!important}
+.top{background:var(--top);color:#fff;position:sticky;top:0;z-index:20;padding:0 max(4vw,14px)}
+.brand{display:flex;gap:14px;align-items:center;flex-wrap:nowrap;padding:10px 0 6px}.brand img{height:46px;width:auto;display:block}.brand b{font-size:16px;font-weight:500;color:#dbe6f5;padding-left:14px;border-left:1px solid rgba(255,255,255,.35)}
+.chip{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35);margin-left:auto;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip:hover{background:rgba(255,255,255,.22)}
+.net{font-size:13px;color:#cfdcef;white-space:nowrap;flex:none}.brand img{flex:none}.net.q{color:#e6f29b;font-weight:700}
+.tabs{display:flex;gap:2px;overflow-x:auto;margin-top:0;border-top:1px solid rgba(255,255,255,.15);scrollbar-width:none}
+.tabs a{color:#cfdcef;text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500;flex:none}
+.tabs a.on{color:#fff;border-color:#9fbb33}.tabs a:hover{color:#fff}
+.banner{background:var(--warnbg);color:var(--ink);padding:10px max(4vw,14px);border-bottom:1px solid var(--line);font-size:15px}
+main{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px) 80px}
+.view{display:grid;gap:20px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:clamp(16px,2.4vw,26px);display:grid;gap:14px;align-content:start}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:520px){.g2{grid-template-columns:minmax(0,1fr)}}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.req::after{content:" *";color:var(--acc)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible,a:focus-visible,textarea:focus{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:1px;border-color:var(--acc)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500}.chk input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--acc)}
+fieldset{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:12px;margin:0}legend{font-weight:700;padding:0 6px}
+.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:9px 16px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.sm{min-height:36px;padding:5px 11px;font-size:14px}.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex-wrap:wrap}.seg button{font:inherit;font-size:14px;font-weight:600;border:0;background:var(--panel);color:var(--mut);padding:9px 14px;min-height:40px;cursor:pointer}.seg button.on{background:var(--ink);color:var(--bg)}
+.step{display:flex;align-items:center;gap:10px}.step output{font-size:22px;font-weight:800;min-width:2ch;text-align:center}
+.total{font-size:18px}.total b{font-size:24px}
+/* boletas de evento */
+.evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}
+.evimg{display:block;width:100%;height:auto;max-height:190px;object-fit:contain;border-radius:6px;background:var(--bg);margin-bottom:6px}
+.evban{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+.evprev{max-height:90px;max-width:220px;border-radius:6px;border:1px solid var(--line)}
+.asomsg{margin:-4px 0 0;font-size:14px;color:var(--mut)}.asomsg.ok{color:var(--ok);font-weight:700}.asomsg.warn{color:#a15c00;font-weight:700}
+.hd{align-items:flex-start;line-height:1.35}.hd small{display:block;color:var(--mut);font-size:13px;margin-top:4px;font-weight:400}
+.acc button{min-height:46px;font-size:15px}
+.qrbig{display:grid;justify-items:center;gap:8px;text-align:center}.qrbig svg{width:min(72vh,86vw);height:auto;background:#fff;padding:8px;border-radius:8px}.qrbig b{font-size:34px;letter-spacing:3px}
+.tk{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;position:relative}
+.tk.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.tkm{padding:18px 20px;display:grid;gap:4px}.date{font-weight:700;color:var(--acc2);font-size:14px}.meta{font-size:14px;color:var(--mut)}
+.tks{border-left:2px dashed var(--line);padding:14px;display:grid;gap:8px;align-content:center;position:relative}
+.tks::before,.tks::after{content:"";position:absolute;left:-11px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.tks::before{top:-11px}.tks::after{bottom:-11px}
+@media(max-width:560px){.tk{grid-template-columns:minmax(0,1fr)}.tks{border-left:0;border-top:2px dashed var(--line);grid-template-columns:repeat(2,minmax(0,1fr))}.tks::before,.tks::after{display:none}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--mut);white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.bad{background:var(--badbg);color:var(--bad)}
+.empty{padding:40px 20px;text-align:center;border:2px dashed var(--line);border-radius:8px;display:grid;gap:8px;justify-items:center}
+/* listas y tablas */
+.list{display:grid}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.it b{display:block}.it small{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
+tbody tr:hover{background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px}.kpi span{font-size:13px;color:var(--mut);display:block}.kpi b{font-size:clamp(26px,3.4vw,36px);font-weight:800;line-height:1.1;display:block}.kpi small{color:var(--mut);font-size:13px}
+.bars{display:grid;gap:4px}.bar{display:grid;grid-template-columns:58px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13px}.bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar i{display:block;height:16px;background:linear-gradient(90deg,var(--acc),#536b85);border-radius:2px}.bar span:last-child{text-align:right;font-weight:700}
+/* puerta */
+.door{display:grid;gap:16px}
+.doorbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.doorbar input{width:150px;min-height:38px;padding:6px 10px;display:inline-block}
+.count{font-size:15px}.count b{font-size:28px;font-weight:800}
+.scan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.scan input{font-size:22px;min-height:64px;font-weight:600;border-width:2px;border-color:var(--ink)}
+.scan .btn{min-height:64px;font-size:18px;padding:0 24px}
+@media(max-width:520px){.scan{grid-template-columns:minmax(0,1fr)}}
+.res{min-height:230px;display:grid}
+.card{position:relative;border-radius:10px;padding:clamp(20px,3vw,32px) clamp(20px,3vw,36px) clamp(20px,3vw,32px) clamp(30px,4vw,48px);display:grid;gap:10px;align-content:start;border:2px solid;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:radial-gradient(circle at 0 10px,var(--bg) 6px,transparent 7px) 0 0/14px 20px repeat-y}
+.card .st{font-size:clamp(26px,4.4vw,44px);font-weight:800;line-height:1}
+.card .nm{font-size:clamp(22px,3vw,32px);font-weight:700;line-height:1.1}
+.card .dt{font-size:17px}
+.c-ok{background:var(--okbg);border-color:var(--ok)}.c-ok .st{color:var(--ok)}
+.c-warn{background:var(--warnbg);border-color:var(--warn)}.c-warn .st{color:var(--warn)}
+.c-bad{background:var(--badbg);border-color:var(--bad)}.c-bad .st{color:var(--bad)}
+.c-idle{background:var(--panel);border-color:var(--line);border-style:dashed;place-content:center;text-align:center;color:var(--mut)}
+.c-list{background:var(--panel);border-color:var(--ink)}
+.pick{display:grid;gap:6px}.pick button{text-align:left;justify-content:flex-start;white-space:normal}
+@media(prefers-reduced-motion:no-preference){.card.new{animation:pop .28s ease-out}@keyframes pop{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}}
+/* modal, qr, toast */
+.modal{position:fixed;inset:0;background:rgba(10,9,8,.55);z-index:50;display:grid;place-items:center;padding:14px}
+.mbox{background:var(--panel);border-radius:8px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:24px;position:relative;display:grid;gap:14px}
+.mx{position:absolute;right:10px;top:10px;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:26px;cursor:pointer}
+.qrbox{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:center}@media(max-width:520px){.qrbox{grid-template-columns:minmax(0,1fr)}}
+.qr svg{width:100%;max-width:240px;display:block;border-radius:4px}
+.medios{border-left:5px solid #9fbb33}.medios ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}.medios a{color:var(--acc);font-weight:700}
+div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
+.env{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.ct{display:inline-flex;gap:6px;flex-wrap:wrap}.envrow{grid-template-columns:minmax(0,1fr)}.envrow.hecho{opacity:.45}
+.modos button{flex:1 1 auto;min-height:46px;font-size:15px}.modos{display:flex;width:100%}
+.ayuda{margin:0;font-size:15px;color:var(--mut)}
+.cam.busy{opacity:.6;pointer-events:none}.cam{min-height:92px;font-size:22px;gap:14px;border-radius:10px;width:100%}
+.lect{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:8px 14px;border-radius:99px;cursor:pointer}
+.lect::before{content:"";width:12px;height:12px;border-radius:50%;background:currentColor}
+.lect.on{background:var(--okbg);color:var(--ok)}.lect.off{background:var(--badbg);color:var(--bad)}
+@media(prefers-reduced-motion:no-preference){.lect.on::before{animation:lat 1.4s infinite}@keyframes lat{50%{opacity:.3}}}
+.guia summary{cursor:pointer;font-size:18px;min-height:30px}.gcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px}
+.gcols h3{font-size:17px;margin:0 0 6px}.gcols ol,.gcols ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.ayb{margin-left:0;flex:none}.guiaa{display:grid;gap:8px}.guiaa h3{font-size:17px;margin-top:6px}.guiaa ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.code{font-size:30px;font-weight:800;letter-spacing:.08em}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:6px;z-index:60;max-width:min(92vw,560px);font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+
+/* ---------- responsivo ---------- */
+@media(max-width:860px){.tabs a{padding:10px 11px}}
+@media(max-width:640px){
+  .top{position:static;padding:0 12px}
+  .brand{gap:8px 10px;padding:8px 0;flex-wrap:wrap}.brand img{height:38px}.brand b{display:none}
+  .chip{order:3;margin-left:0;width:100%;text-align:left;padding:8px 12px}.ayb{order:2;width:auto;margin-left:6px;padding:6px 12px}
+  .net{margin-left:auto}.net:not(.q){display:none}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 -12px;padding:0 6px}
+  .tabs a{text-align:center;padding:10px 2px;font-size:14px}
+  main{padding:18px 12px 64px}.view{gap:14px}.panel{padding:14px}
+  .head{align-items:stretch}.head>.row{width:100%}.head>.row>.btn,.head>.row>label.btn,.head>.btn{flex:1 1 auto}
+  .head>.btn{width:100%}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px}.kpi b{font-size:26px}
+  .seg{display:flex;width:100%}.seg button{flex:1 1 auto;padding:9px 6px}
+  .row>input[type=search]{max-width:none!important;width:100%}
+  .it{grid-template-columns:minmax(0,1fr);gap:8px}
+  .it>.row{gap:6px}.it>.row>.btn{flex:1 1 auto}
+  .modal{padding:6px;align-items:end}.mbox{padding:20px 14px 16px;max-height:94vh;border-radius:12px 12px 6px 6px}
+  .qrbox{justify-items:center;text-align:center}.qrbox>div:last-child{justify-items:center}.qr svg{max-width:210px}
+  .env>.btn{flex:1 1 140px}.mbox .row>.btn{flex:1 1 auto}
+  .doorbar input{width:120px}.count b{font-size:24px}
+  .card{padding:18px 16px 18px 28px}.card .row>.btn{flex:1 1 auto}
+  .tkm{padding:14px 16px}
+  .bar{grid-template-columns:66px minmax(0,1fr) 34px}
+  td .ct{display:flex}
+}
+@media(max-width:340px){.kpis{grid-template-columns:minmax(0,1fr)}.tabs a{font-size:13px}}
+@media(max-width:640px){#v-asistencia .head>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#v-asistencia .head>.row>.pri{grid-column:1/-1}#v-asistencia .head>.row>.btn{white-space:normal;line-height:1.2}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="logo-blanco.png" alt="Coocalpro, una cooperativa que piensa en ti" width="113" height="46"><b>Ingreso a eventos</b><button id="evChip" class="chip" type="button">Elegir evento</button><div id="net" class="net"></div><button id="ayudaBtn" class="chip ayb" type="button">Ayuda</button></div>
+  <nav class="tabs" id="tabs">
+    <a href="#eventos" data-v="eventos">Eventos</a>
+    <a href="#inscribir" data-v="inscribir">Inscripción</a>
+    <a href="#pagos" data-v="pagos">Pagos</a>
+    <a href="#puerta" data-v="puerta">Puerta</a>
+    <a href="#asistencia" data-v="asistencia">Asistencia</a>
+    <a href="#personas" data-v="personas">Personas</a>
+  </nav>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+
+<section id="v-eventos" class="view">
+  <div class="head">
+    <div><h1>Eventos</h1><p class="sub">Crea cada evento con su formulario y su valor. Luego elige uno para inscribir, verificar pagos y registrar el ingreso.</p></div>
+    <div class="row"><button class="btn" id="instBtn" type="button" hidden>Instalar en este computador</button><button class="btn" id="bkBtn" type="button">Copia de seguridad</button><button class="btn" id="ejBtn" type="button">Evento de ejemplo</button><button class="btn pri" id="nuevoEv" type="button">Nuevo evento</button></div>
+  </div>
+  <div id="evList" class="evgrid"></div>
+  <input type="file" id="bkFile" accept=".json,application/json" hidden>
+</section>
+
+<section id="v-inscribir" class="view" hidden>
+  <img id="insBan" class="evban" alt="Imagen del evento" hidden>
+  <div class="head">
+    <div><h1 id="insTit">Inscripción</h1><p class="sub" id="insSub"></p></div>
+    <div class="row"><label class="btn" for="imp">Importar lista de Excel</label><input type="file" id="imp" accept=".xlsx,.xls,.csv,.txt" hidden></div>
+  </div>
+  <div class="cols">
+    <form id="fIns" class="panel" autocomplete="off" novalidate></form>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Inscritos <span id="nIns" class="muted"></span></h2><button class="btn sm pri" id="envTodos" type="button">Enviar códigos pendientes</button></div>
+      <input id="qIns" type="search" placeholder="Buscar por nombre, documento o código">
+      <div id="lIns" class="list"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-pagos" class="view" hidden>
+  <div class="head"><div><h1>Pagos</h1><p class="sub">Verifica los comprobantes antes del evento: así en la puerta solo se escanea.</p></div><div class="row"><button class="btn pri" id="recBtn" type="button">Recordar pagos pendientes</button></div></div>
+  <div id="pKpi" class="kpis"></div>
+  <div class="panel medios"><div class="row" style="justify-content:space-between"><h2>Medios de pago de Coocalpro</h2><button class="btn sm" id="cpMed" type="button">Copiar para WhatsApp</button></div><div id="medL"></div></div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="seg" id="pSeg"><button data-f="pend" class="on" type="button">Por verificar</button><button data-f="ver" type="button">Verificados</button><button data-f="todos" type="button">Todos</button></div>
+      <input id="qPag" type="search" placeholder="Buscar" style="max-width:280px">
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Documento</th><th>Medio</th><th>Referencia</th><th>Comprobante</th><th class="n">Valor</th><th>Estado</th><th></th></tr></thead><tbody id="pTb"></tbody></table></div>
+  </div>
+</section>
+
+<section id="v-puerta" class="view" hidden>
+  <div class="door">
+    <div class="doorbar">
+      <label class="row" style="font-weight:500"><span class="muted">Punto de ingreso</span><input id="punto" value="Puerta 1"></label>
+      <div id="doorCount" class="count"></div>
+    </div>
+    <div class="seg modos acc" id="accSeg" hidden><button data-a="ingreso" type="button">Registrar ingreso</button><button data-a="kit" type="button" id="accKit">Entregar kit</button></div>
+    <div class="seg modos" id="modoSeg">
+      <button data-m="lector" type="button">Lector de QR</button>
+      <button data-m="camara" type="button">Cámara del celular</button>
+      <button data-m="manual" type="button">Documento o nombre</button>
+    </div>
+    <p id="modoAyuda" class="ayuda"></p>
+    <label for="qrPhoto" id="camBtn" class="btn pri cam"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M3 3h6v2H5v4H3zm12 0h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4zM7 7h4v4H7zm6 0h4v4h-4zm-6 6h4v4H7zm8 0h2v2h-2zm-2 2h2v2h-2zm2 0h2v2h-2z"/></svg>Escanear QR con la cámara</label>
+    <input id="qrPhoto" type="file" accept="image/*" capture="environment" hidden>
+    <form id="fScan" class="scan" autocomplete="off">
+      <input id="scan" placeholder="QR, documento, código o nombre" aria-label="Buscar persona" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn pri">Buscar</button>
+    </form>
+    <div class="row">
+      <span id="lectorEstado" class="lect" hidden></span>
+      <button class="btn sm" id="numKb" type="button">Teclado numérico</button>
+      <button class="btn sm" id="fsBtn" type="button">Pantalla completa</button>
+    </div>
+    <div id="res" class="res"></div>
+    <details class="panel guia" id="guia">
+      <summary><b>Cómo organizar el escaneo en la puerta</b></summary>
+      <div class="gcols">
+        <div><h3>1. Lector de QR (recomendado, el más rápido)</h3>
+          <ol><li>Consigue un lector de códigos QR o 2D, de pistola o de mesa, USB o Bluetooth.</li>
+          <li>Conéctalo al portátil por USB, o al celular o tableta por Bluetooth (o por USB con adaptador OTG).</li>
+          <li>Aquí en Puerta elige <b>Lector de QR</b> y revisa que diga <b>Listo para escanear</b>.</li>
+          <li>Apunta al QR de la persona: entra solo, suena el pitido, la pantalla se pone verde y el ingreso queda registrado. Cerca de 1 segundo por persona.</li></ol>
+          <p class="muted">El lector debe estar en modo teclado (HID) y enviar Enter al final, como viene casi siempre de fábrica. Si no envía Enter, la app igual lo registra.</p></div>
+        <div><h3>2. Cámara del celular</h3>
+          <ol><li>Elige <b>Cámara del celular</b>.</li><li>Toca <b>Escanear QR con la cámara</b>, apunta al QR y toma la foto.</li><li>La app lee el código y registra el ingreso sola. Unos 3 o 4 segundos por persona.</li></ol>
+          <h3>3. Sin QR</h3><p>Elige <b>Documento o nombre</b> y escribe la cédula (sale el teclado numérico), el código de 6 letras o parte del nombre.</p></div>
+        <div><h3>El día del evento</h3>
+          <ul><li>Un equipo por cada punto de ingreso, cada uno con su nombre arriba: Puerta 1, Puerta 2…</li>
+          <li><b>Fila rápida</b>: quienes traen QR y pago verificado. <b>Fila de novedades</b>: pagos pendientes, personas sin inscripción o sin código.</li>
+          <li>Abre esta pantalla con internet 10 minutos antes para cargar la lista. Si se cae la señal, sigue escaneando: se sincroniza al volver.</li>
+          <li>Activa el sonido del equipo y usa <b>Pantalla completa</b>.</li>
+          <li>Pide a los asistentes llegar con el QR abierto y el brillo del celular alto.</li></ul></div>
+      </div>
+    </details>
+    <div class="panel"><h2>Últimos ingresos</h2><div id="ult" class="list"></div></div>
+  </div>
+</section>
+
+<section id="v-asistencia" class="view" hidden>
+  <div class="head"><div><h1 id="aTit">Asistencia</h1><p class="sub" id="aSub"></p></div>
+    <div class="row"><button class="btn" data-x="si" type="button">Excel de asistentes</button><button class="btn" data-x="no" type="button">Excel de no asistentes</button><button class="btn pri" data-x="todo" type="button">Excel completo</button></div></div>
+  <div id="aKpi" class="kpis"></div>
+  <div class="cols">
+    <div class="panel"><h2>Llegadas cada 15 minutos</h2><div id="aBars" class="bars"></div></div>
+    <div class="panel"><h2>Por punto de ingreso</h2><div id="aPts" class="bars"></div></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="seg" id="aSeg"><button data-f="si" class="on" type="button">Asistieron</button><button data-f="no" type="button">No asistieron</button><button data-f="todos" type="button">Todos</button></div>
+      <input id="qAs" type="search" placeholder="Buscar" style="max-width:280px">
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Documento</th><th>Celular</th><th class="n">Acomp.</th><th>Pago</th><th>Ingreso</th><th>Contacto</th></tr></thead><tbody id="aTb"></tbody></table></div>
+  </div>
+</section>
+
+<section id="v-personas" class="view" hidden>
+  <div class="head"><div><h1>Personas</h1><p class="sub">La base de datos de todos los eventos: quién se inscribió, a cuántos eventos asistió y a cuáles no fue.</p></div>
+    <div class="row"><button class="btn" id="perRe" type="button">Actualizar</button><button class="btn pri" id="perX" type="button">Descargar Excel</button></div></div>
+  <div class="panel" id="asoPanel"><div class="row" style="justify-content:space-between"><div><h2>Base de asociados</h2><p class="muted" id="asoSt" style="margin:4px 0 0"></p></div>
+    <div class="row"><label class="btn pri" for="asoFile">Cargar Excel de asociados</label><button class="btn ghost" id="asoDel" type="button" hidden>Borrar base</button></div></div>
+    <p class="muted" style="font-size:14px;margin:8px 0 0">El archivo necesita una columna <b>Documento</b> (o Cédula) y una <b>Nombre</b>. Si trae una columna <b>Estado</b>, quienes estén inactivos o retirados no reciben tarifa de asociado. Al escribir la cédula en la inscripción, la app dice si la persona es asociada. Cárgalo de nuevo cuando cambie: reemplaza la base anterior.</p>
+    <input type="file" id="asoFile" accept=".xlsx,.xls,.csv,.txt" hidden></div>
+  <div id="perKpi" class="kpis"></div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="seg" id="perSeg"><button data-f="todos" class="on" type="button">Todas</button><button data-f="si" type="button">Han asistido</button><button data-f="no" type="button">Nunca han asistido</button></div>
+      <input id="qPer" type="search" placeholder="Buscar por nombre o documento" style="max-width:300px">
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Documento</th><th>Celular</th><th class="n">Inscrito en</th><th class="n">Asistió a</th><th>Último evento al que asistió</th></tr></thead><tbody id="perTb"></tbody></table></div>
+  </div>
+</section>
+</main>
+
+<div id="modal" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="mx" id="mx" type="button" aria-label="Cerrar">×</button><div id="mbody" style="display:grid;gap:14px"></div></div></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+/* Motor del servidor: la app guarda en el servidor de Coocalpro, con usuario y contraseña,
+   y recibe los cambios de los demás equipos al instante. */
+(function(){
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function merge(a,b){const o={...a};for(const k in b){const v=b[k];o[k]=v&&typeof v==='object'&&!Array.isArray(v)&&o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?merge(o[k],v):v}return o}
+let YO=null;const store=new Map(),subs=new Set();let seq=0,es=null,listo=null;
+
+/* ---------- red ---------- */
+async function api(metodo,url,cuerpo,tipo){let r;
+  try{r=await fetch(url,{method:metodo,credentials:'same-origin',headers:cuerpo===undefined?{}:{'Content-Type':tipo||'application/json'},body:cuerpo===undefined?undefined:(tipo?cuerpo:JSON.stringify(cuerpo))})}
+  catch{throw{code:'unavailable',message:'Sin conexión con el servidor'}}
+  let d=null;try{d=await r.json()}catch{}
+  if(r.status===401&&!/\/api\/(login|configurar|yo|estado)/.test(url)){pedirLogin();throw{code:'unavailable',message:'La sesión se cerró'}}
+  if(!r.ok)throw{code:(d&&d.code)||(r.status>=500?'unavailable':'invalid_argument'),message:(d&&d.message)||'Error '+r.status};
+  return d}
+
+/* ---------- pantalla de acceso ---------- */
+const css=document.createElement('style');css.textContent=`
+#srvLogin{position:fixed;inset:0;z-index:9999;background:#0b1324;display:grid;place-items:center;padding:16px;font-family:Ubuntu,system-ui,sans-serif}
+#srvLogin form{background:#fff;color:#1d2b3a;border-radius:12px;padding:28px 24px;width:min(400px,100%);display:grid;gap:14px;box-shadow:0 10px 40px #0006}
+#srvLogin img{height:64px;justify-self:center}#srvLogin h1{margin:0;font-size:22px;text-align:center;color:#044593}
+#srvLogin label{display:grid;gap:6px;font-weight:500;font-size:15px}#srvLogin input{font:inherit;padding:11px 12px;border:1px solid #b8c4d3;border-radius:8px;background:#fff;color:#1d2b3a;width:100%;box-sizing:border-box}
+#srvLogin button{font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#044593;color:#fff;cursor:pointer}#srvLogin button:disabled{opacity:.6}
+#srvLogin .e{color:#b3261e;font-size:14px;min-height:1em;margin:0}#srvLogin small{color:#536b85;text-align:center}
+#srvBox{position:fixed;inset:0;z-index:9000;background:#0009;display:grid;place-items:center;padding:10px}
+#srvBox>div{background:var(--panel,#fff);color:var(--ink,#1d2b3a);border:1px solid var(--line,#ccd);border-radius:12px;padding:22px 18px;width:min(720px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px;position:relative}
+#srvBox h2{margin:0}.uIt{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.uIt select{font:inherit;padding:7px;border-radius:6px;max-width:100%}#srvBox table{width:100%;border-collapse:collapse;font-size:15px}#srvBox td,#srvBox th{padding:8px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:middle}
+#srvBox .x{position:absolute;top:8px;right:10px;font-size:26px;background:none;border:0;color:inherit;cursor:pointer}
+#srvBox form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}#srvBox .e{color:#c62828;margin:0;font-size:14px}
+.srvYo{font-size:13px;color:#cfdcef;white-space:nowrap}
+body.rol-puerta #nuevoEv,body.rol-puerta #ejBtn,body.rol-puerta #bkBtn,body.rol-puerta #evList [data-ed],body.rol-puerta #evList [data-dup],body.rol-puerta #evList [data-del],body.rol-puerta #evList [data-ejdel],
+body.rol-puerta #asoPanel label.btn,body.rol-puerta #asoDel,body.rol-puerta [data-x],body.rol-puerta #perX{display:none!important}`;
+document.head.appendChild(css);
+
+let resolverLogin=null;
+function pantallaLogin(modo,error){let el=document.getElementById('srvLogin');if(!el){el=document.createElement('div');el.id='srvLogin';document.body.appendChild(el)}
+  el.innerHTML=modo==='config'?`<form><img src="logo.png" alt="Coocalpro"><h1>Configurar Ingreso a eventos</h1>
+    <small>Es la primera vez que se abre. Crea el usuario administrador con el código de activación.</small>
+    <label>Código de activación<input name=codigo required autocomplete=off autocapitalize=characters></label>
+    <label>Tu nombre<input name=nombre required autocomplete=name></label>
+    <label>Usuario (sin espacios)<input name=usuario required autocapitalize=none autocomplete=username placeholder="ej. maria.gomez"></label>
+    <label>Contraseña (mínimo 8 caracteres)<input name=clave type=password required minlength=8 autocomplete=new-password></label>
+    <p class=e>${esc(error||'')}</p><button>Crear administrador y entrar</button></form>`
+  :`<form><img src="logo.png" alt="Coocalpro"><h1>Ingreso a eventos</h1>
+    <label>Usuario<input name=usuario required autocapitalize=none autocomplete=username></label>
+    <label>Contraseña<input name=clave type=password required autocomplete=current-password></label>
+    <p class=e>${esc(error||'')}</p><button>Entrar</button><small>Si no tienes usuario, pídelo al administrador de la app.</small></form>`;
+  const f=el.querySelector('form');f.elements[0].focus();
+  f.onsubmit=async x=>{x.preventDefault();const b=f.querySelector('button');b.disabled=true;const v=n=>f.elements[n]?.value.trim()||'';
+    try{if(modo==='config')await api('POST','/api/configurar',{codigo:v('codigo'),nombre:v('nombre'),usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
+      else await api('POST','/api/login',{usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
+      YO=await api('GET','/api/yo');el.remove();despuesLogin()}
+    catch(e){b.disabled=false;f.querySelector('.e').textContent=e.message||'No se pudo entrar.'}}}
+function pedirLogin(){if(document.getElementById('srvLogin'))return;if(es){es.close();es=null}pantallaLogin('login','Tu sesión terminó. Vuelve a entrar.')}
+async function asegurarSesion(){try{YO=await api('GET','/api/yo');return}catch{}
+  let est={configurado:true};try{est=await api('GET','/api/estado')}catch{}
+  await new Promise(r=>{resolverLogin=r;pantallaLogin(est.configurado?'login':'config')})}
+function despuesLogin(){document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();if(resolverLogin){const r=resolverLogin;resolverLogin=null;r()}else{cargarTodo().then(conectar).catch(()=>{})}}
+
+/* ---------- menú del usuario ---------- */
+function ponerMenu(){let m=document.getElementById('srvYo');const brand=document.querySelector('.brand');if(!brand)return;
+  if(!m){m=document.createElement('button');m.id='srvYo';m.type='button';m.className='chip';const ay=document.getElementById('ayudaBtn');brand.insertBefore(m,ay)}
+  m.textContent=YO.nombre.split(' ')[0]+(YO.rol==='admin'?' · Admin':'');m.onclick=menu}
+function caja(html){cerrarCaja();const d=document.createElement('div');d.id='srvBox';d.innerHTML=`<div role=dialog aria-modal=true><button class=x type=button aria-label=Cerrar>×</button>${html}</div>`;document.body.appendChild(d);
+  d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('x'))cerrarCaja()});return d.firstElementChild}
+function cerrarCaja(){document.getElementById('srvBox')?.remove()}
+function menu(){const b=caja(`<h2>${esc(YO.nombre)}</h2><p class=muted style="margin:0">Usuario <b>${esc(YO.usuario)}</b> · ${YO.rol==='admin'?'Administrador':'Puerta e inscripción'}</p>
+  <div class=row>${YO.rol==='admin'?'<button class="btn pri" id=mUs type=button>Usuarios del equipo</button>':''}<button class=btn id=mCl type=button>Cambiar mi contraseña</button><button class="btn ghost" id=mSa type=button>Cerrar sesión</button></div>`);
+  b.querySelector('#mSa').onclick=async()=>{try{await api('POST','/api/salir')}catch{}location.reload()};
+  b.querySelector('#mCl').onclick=()=>{const c=caja(`<h2>Cambiar mi contraseña</h2><form><label>Contraseña actual<input name=a type=password required autocomplete=current-password></label><label>Nueva (mínimo 8)<input name=n type=password required minlength=8 autocomplete=new-password></label><button class="btn pri">Guardar</button></form><p class=e></p>`);
+    c.querySelector('form').onsubmit=async x=>{x.preventDefault();const f=x.target;try{await api('POST','/api/clave',{actual:f.elements.a.value,nueva:f.elements.n.value});c.innerHTML='<h2>Listo</h2><p>Tu contraseña cambió.</p>'}catch(e){c.querySelector('.e').textContent=e.message}}};
+  const u=b.querySelector('#mUs');if(u)u.onclick=usuarios}
+async function usuarios(){const b=caja('<h2>Usuarios del equipo</h2><p class=muted>Cargando…</p>');let l=[];try{l=await api('GET','/api/usuarios')}catch(e){b.querySelector('p').textContent=e.message;return}
+  b.innerHTML=`<button class=x type=button aria-label=Cerrar>×</button><h2>Usuarios del equipo</h2>
+  <p class=muted style="margin:0;font-size:14px"><b>Administrador</b>: todo. <b>Puerta e inscripción</b>: inscribe, verifica pagos, registra ingresos y entregas; no crea ni cambia eventos, no carga la base de asociados ni descarga Excel.</p>
+  <div class=uLista>${l.map(x=>`<div class=uIt data-id="${esc(x.id)}"><div><b>${esc(x.nombre)}</b> ${x.activo?'<span class="tag ok">Activo</span>':'<span class="tag bad">Desactivado</span>'}<br><small class=muted>Usuario: ${esc(x.usuario)}</small></div>
+    <div class=row style="gap:6px"><select data-k=rol aria-label="Rol de ${esc(x.nombre)}"><option value=puerta ${x.rol!=='admin'?'selected':''}>Puerta e inscripción</option><option value=admin ${x.rol==='admin'?'selected':''}>Administrador</option></select>
+    <button class="btn sm" data-k=clave type=button>Nueva contraseña</button><button class="btn sm ghost" data-k=activo type=button>${x.activo?'Desactivar':'Activar'}</button></div></div>`).join('')}</div>
+  <h3 style="margin:6px 0 0">Agregar usuario</h3>
+  <form><label>Nombre<input name=nombre required></label><label>Usuario<input name=usuario required autocapitalize=none placeholder="ej. puerta1"></label><label>Contraseña (mín. 8)<input name=clave type=password required minlength=8 autocomplete=new-password></label>
+  <label>Rol<select name=rol><option value=puerta>Puerta e inscripción</option><option value=admin>Administrador</option></select></label><button class="btn pri">Agregar</button></form><p class=e></p>`;
+  const e=b.querySelector('.e');
+  b.querySelector('form').onsubmit=async x=>{x.preventDefault();const f=x.target;try{await api('POST','/api/usuarios',{nombre:f.elements.nombre.value.trim(),usuario:f.elements.usuario.value.trim().toLowerCase(),clave:f.elements.clave.value,rol:f.elements.rol.value});usuarios()}catch(er){e.textContent=er.message}};
+  b.querySelector('.uLista').addEventListener('change',async x=>{if(x.target.dataset.k!=='rol')return;const id=x.target.closest('.uIt').dataset.id;try{await api('PATCH','/api/usuarios/'+id,{rol:x.target.value});e.textContent='Rol actualizado.'}catch(er){e.textContent=er.message;usuarios()}});
+  b.querySelector('.uLista').addEventListener('click',async x=>{const k=x.target.dataset.k;if(!k||x.target.tagName!=='BUTTON')return;const tr=x.target.closest('.uIt'),id=tr.dataset.id,it=l.find(i=>i.id===id);
+    try{if(k==='activo'){await api('PATCH','/api/usuarios/'+id,{activo:!it.activo});usuarios()}
+      if(k==='clave'){const n=prompt('Nueva contraseña para '+it.nombre+' (mínimo 8 caracteres):');if(!n)return;await api('PATCH','/api/usuarios/'+id,{clave:n});e.textContent='Contraseña cambiada. Su sesión se cerró: debe entrar con la nueva.'}}catch(er){e.textContent=er.message}})}
+
+/* ---------- datos en tiempo real ---------- */
+function avisar(){setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}}),0)}
+async function cargarTodo(){const d=await api('GET','/api/todo');store.clear();for(const[p,v]of Object.entries(d.docs))store.set(p,v);seq=d.seq;avisar()}
+function conectar(){if(es)es.close();es=new EventSource('/api/cambios?desde='+seq);
+  es.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}if(m.reset){cargarTodo().then(conectar).catch(()=>{});return}
+    if(m.seq<=seq)return;seq=m.seq;if(m.data==null)store.delete(m.path);else store.set(m.path,m.data);avisar()};
+  es.onerror=()=>{es.close();es=null;setTimeout(async()=>{if(es||document.getElementById('srvLogin'))return;try{await api('GET','/api/yo');conectar()}catch{setTimeout(conectar,5000)}},3000)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!es&&YO)conectar()});
+const nuevoId=()=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';let s='';for(const b of crypto.getRandomValues(new Uint8Array(20)))s+=a[b%62];return s};
+function snap(path){const d=store.get(path);return{id:path.split('/').pop(),exists:d!==undefined,data:()=>clone(d),metadata:{fromCache:false,hasPendingWrites:false}}}
+const enc=p=>p.split('/').map(encodeURIComponent).join('/');
+function docRef(path){return{id:path.split('/').pop(),path,
+  get:async()=>snap(path),
+  set:async d=>{await api('PUT','/api/doc/'+enc(path),d);store.set(path,clone(d));avisar()},
+  update:async d=>{if(!store.has(path))throw{code:'invalid_argument',message:'El registro no existe'};await api('PATCH','/api/doc/'+enc(path),d);store.set(path,merge(store.get(path),clone(d)));avisar()},
+  delete:async()=>{await api('DELETE','/api/doc/'+enc(path));store.delete(path);avisar()},
+  onSnapshot(f){const g=()=>f(snap(path));subs.add(g);setTimeout(g,0);return()=>subs.delete(g)}}}
+function query(col,filtros=[],lim=0){
+  const correr=()=>{const n=col.split('/').length+1;let docs=[...store.keys()].filter(k=>k.startsWith(col+'/')&&k.split('/').length===n).map(snap).filter(s=>{const d=s.data();return filtros.every(([f,op,v])=>op==='=='?d[f]===v:true)});if(lim)docs=docs.slice(0,lim);return{docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}}};
+  return{path:col,where:(f,op,v)=>query(col,[...filtros,[f,op,v]],lim),limit:l=>query(col,filtros,l),orderBy:()=>query(col,filtros,lim),
+    get:async()=>correr(),onSnapshot(f){const g=()=>f(correr());subs.add(g);setTimeout(g,0);return()=>subs.delete(g)},
+    doc:id=>docRef(col+'/'+(id||nuevoId())),add:async d=>{const r=docRef(col+'/'+nuevoId());await r.set(d);return r}}}
+const db={doc:docRef,collection:c=>query(c)};
+const user={id:async()=>YO.id,can:async()=>true,isOwner:async()=>YO.rol==='admin',
+  profiles:async ids=>{try{return await api('GET','/api/perfiles?ids='+encodeURIComponent(ids.join(',')))}catch{return{}}}};
+const downloads={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv;charset=utf-8':'application/octet-stream'});
+  const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
+const assets={upload:async(blob,o)=>api('POST','/api/archivos',blob,(o&&o.type)||blob.type||'application/octet-stream')};
+const iniciar=()=>listo||(listo=(async()=>{await asegurarSesion();document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();await cargarTodo();conectar()})());
+window.claude={use:async n=>{await iniciar();return({db,user,downloads,assets})[n]||null}};
+})();
+
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const digits=s=>String(s??'').replace(/\D/g,'');
+const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
+const hora=iso=>iso?new Date(iso).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}):'';
+const fechaTxt=f=>{if(!f)return'';const[y,m,d]=f.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const LOGO=new Image();LOGO.src='logo.png';
+const MEDIOS=['PSE','Ventanilla','Davivienda (cuenta de ahorros)','Banco de Bogotá (cuenta corriente)','Susuerte','Cortesía (sin pago)'];
+const PSE_URL='https://www.psepagos.co/PSEHostingUI/ShowTicketOffice.aspx?ID=2815';
+const PAGO_INFO=`Medios de pago:
+• Ventanilla de Coocalpro
+• PSE: ${PSE_URL}
+• Davivienda, cuenta de ahorros N.º 086000688944
+• Banco de Bogotá, cuenta corriente N.º 281-03936-2
+• Susuerte`;
+
+let db=null,U=null,DL=null,AS=null,DK=null,me='',canW=true;
+let EV=[],INS=[],cur=LS.get('ev',null),unsub=null,evOk=false,insOk=false;
+let view='eventos',editId=null,fromDoor=null,last=null;
+let Q=LS.get('cola',[]);
+const ev=()=>EV.find(e=>e.id===cur);
+const nA=p=>(p.acomp||[]).length;
+const total=(e,n,aso)=>(aso&&e?.valorAso!==''&&e?.valorAso!=null?Number(e.valorAso)||0:Number(e?.valor)||0)+(Number(e?.valorAcomp)||0)*n;
+const pagoOk=p=>total(ev(),nA(p),p.asociado)<=0||['verificado','cortesia'].includes(p.pago?.estado);
+function pagoTag(p){const t=total(ev(),nA(p),p.asociado);if(t<=0)return'<span class=tag>Gratis</span>';const s=p.pago?.estado;return s==='verificado'?'<span class="tag ok">Pagado</span>':s==='cortesia'?'<span class="tag ok">Cortesía</span>':'<span class="tag warn">Pago pendiente</span>'}
+
+/* ---------- avisos ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)}
+function banner(m){const b=$('#banner');b.textContent=m;b.hidden=!m}
+let onClose=null;
+function modal(html){$('#mbody').innerHTML=html;$('#modal').hidden=false;return $('#mbody')}
+function closeM(){$('#modal').hidden=true;$('#mbody').innerHTML='';const f=onClose;onClose=null;f&&f();if(view==='puerta'&&modo!=='camara')$('#scan').focus()}
+$('#mx').onclick=closeM;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeM()});
+function ask(msg,ok='Sí, continuar'){return new Promise(r=>{const b=modal(`<h2>Confirmar</h2><p>${esc(msg)}</p><div class=row><button class="btn pri" id=aOk type=button>${esc(ok)}</button><button class=btn id=aNo type=button>Cancelar</button></div>`);onClose=()=>r(false);b.querySelector('#aOk').onclick=()=>{onClose=null;closeM();r(true)};b.querySelector('#aNo').onclick=closeM})}
+let ac;function beep(k){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);const f={ok:[880,1320],warn:[520,520],bad:[220,180]}[k];o.frequency.setValueAtTime(f[0],ac.currentTime);o.frequency.setValueAtTime(f[1],ac.currentTime+.09);g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.26)}catch{}}
+
+/* ---------- guardar (con cola si no hay internet) ---------- */
+function merge(a,b){const o={...a};for(const k in b){const v=b[k];o[k]=v&&typeof v==='object'&&!Array.isArray(v)&&o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?merge(o[k],v):v}return o}
+function local(id,patch,del){const i=INS.findIndex(x=>x.id===id);if(del){if(i>=0)INS.splice(i,1)}else if(i>=0)INS[i]=merge(INS[i],patch);else INS.push({id,...patch});render()}
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'unavailable'}),ms))]);
+function doOp(it){const r=db.doc(it.path);return it.op==='set'?r.set(it.data):it.op==='update'?r.update(it.data):r.delete()}
+async function put(op,path,data){
+  if(!db){toast('Sin base de datos: no se puede guardar.');return false}
+  if(!canW){toast('Tienes acceso de solo lectura.');return false}
+  const it={op,path,data:data||null};
+  try{await timeout(doOp(it),9000);return true}
+  catch(e){const c=e&&e.code;
+    if(['invalid_argument','quota_exceeded','revoked','not_granted','transform_error'].includes(c)){toast(c==='quota_exceeded'?'La base de datos está llena: borra eventos viejos.':'No se guardó: '+(e.message||c));return false}
+    Q.push(it);LS.set('cola',Q);netInd();return true}
+}
+let flushing=false;
+async function flush(){if(flushing||!db||!Q.length)return;flushing=true;
+  while(Q.length){try{await timeout(doOp(Q[0]),9000);Q.shift();LS.set('cola',Q)}catch(e){if(['invalid_argument','revoked'].includes(e&&e.code)){Q.shift();LS.set('cola',Q);continue}break}}
+  flushing=false;netInd()}
+function netInd(){const n=$('#net');if(Q.length){n.textContent=Q.length+' cambio'+(Q.length>1?'s':'')+' por enviar';n.className='net q'}else{n.textContent=navigator.onLine?'En línea':'Sin internet';n.className='net'+(navigator.onLine?'':' q')}}
+addEventListener('online',()=>{netInd();flush()});addEventListener('offline',netInd);
+
+/* ---------- nombres del equipo ---------- */
+const names={};
+async function fillNames(){if(!U)return;const els=$$('[data-uid]');const ids=[...new Set(els.map(e=>e.dataset.uid).filter(i=>i&&!(i in names)))];
+  if(ids.length){try{const ps=await U.profiles(ids);for(const i of ids)names[i]=ps?.[i]?.name||''}catch{for(const i of ids)names[i]=''}}
+  for(const e of els){const n=names[e.dataset.uid];if(n)e.textContent=n}}
+
+/* ---------- arranque ---------- */
+async function init(){
+  const use=window.claude&&window.claude.use;
+  if(!use){if(location.protocol==='file:'){const b=$('#banner');b.innerHTML='Este archivo es la versión de Claude y no funciona abierto en el computador. <a class="btn sm pri" href="programa-local/Ingreso%20Eventos%20Coocalpro.html">Abrir el programa del computador</a>';b.hidden=false}
+    else banner('Esta página guarda los datos en Claude: ábrela desde su enlace de claude.ai.');render();return}
+  [db,U,DL,AS,DK]=await Promise.all(['db','user','downloads','assets','desktop'].map(n=>window.claude.use(n).catch(()=>null)));setupDesktop();if(view==='inscribir'&&!$('#fIns').dataset.id)buildForm();
+  if(!db){banner('No se pudo conectar con el servidor. Revisa el internet y vuelve a abrir la página.');render();return}
+  if(U){try{me=(await U.id())||''}catch{}try{if(await U.can('data.write')===false){canW=false;banner('Tienes acceso de solo lectura: puedes consultar, pero no inscribir ni registrar ingresos.')}}catch{}}
+  const t=setTimeout(()=>{if(!evOk)banner('Todavía no hay conexión con el servidor. Revisa el internet; la página sigue intentando.')},10000);
+  db.collection('eventos').onSnapshot(s=>{
+    EV=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+    if(!s.metadata.fromCache&&!evOk){evOk=true;clearTimeout(t);if(canW)banner('')}
+    if(evOk&&cur&&!ev()){cur=null;LS.set('ev',null);if(unsub)unsub();INS=[]}
+    if(evOk&&!ev()&&NEED.includes(view)){location.hash='eventos';return}
+    if(view==='inscribir'&&!$('#fIns').innerHTML)buildForm();
+    render()},e=>{clearTimeout(t);banner('No se pudieron leer los eventos ('+(e.message||e.code)+').')});
+  if(cur)subIns();subAso();
+  flush();setInterval(flush,15000);
+}
+function subIns(){if(unsub)unsub();INS=[];insOk=false;if(!cur||!db)return;
+  unsub=db.collection('inscritos').where('eventoId','==',cur).onSnapshot(s=>{
+    INS=s.docs.map(d=>({id:d.id,...d.data()}));
+    for(const it of Q){const m=it.path.match(/^inscritos\/(.+)$/);if(!m)continue;const i=INS.findIndex(x=>x.id===m[1]);if(it.op==='delete'){if(i>=0)INS.splice(i,1)}else if(i>=0)INS[i]=merge(INS[i],it.data);else if(it.op==='set')INS.push({id:m[1],...it.data})}
+    insOk=true;render()},e=>toast('No se pudieron leer los inscritos ('+(e.message||e.code)+').'))}
+function pick(id,go){if(id!==cur){cur=id;LS.set('ev',id);editId=null;last=null;subIns();$('#fIns').innerHTML=''}
+  if(go){if(location.hash==='#'+go)route();else location.hash=go}else render()}
+
+/* ---------- navegación ---------- */
+const NEED=['inscribir','pagos','puerta','asistencia'];
+function route(){let v=(location.hash||'#eventos').slice(1);if(!$('#v-'+v))v='eventos';
+  if(NEED.includes(v)&&!ev()){if(evOk||!cur){v='eventos';if(location.hash.length>1&&location.hash!=='#eventos')toast('Primero elige un evento.')}}
+  view=v;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  if(v==='inscribir')buildForm();if(v==='personas')loadPer();if(v==='puerta')setTimeout(()=>setModo(modo),60);
+  scrollTo(0,0);render()}
+addEventListener('hashchange',route);
+$('#evChip').onclick=()=>{location.hash='eventos'};
+function render(){const e=ev();$('#evChip').textContent=e?e.nombre+' · '+fechaTxt(e.fecha):'Elegir evento';
+  $$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));netInd();
+  ({eventos:rEventos,inscribir:rLista,pagos:rPagos,puerta:rPuerta,asistencia:rAsis,personas:rPer})[view]?.()}
+
+/* ---------- autorización de datos (Ley 1581 de 2012) ---------- */
+const HD_TXT='Autorizo a COOCALPRO, Cooperativa de Ahorro y Crédito, para recolectar, guardar y usar mis datos personales (nombre, documento, celular y correo, y los de mis acompañantes) con el fin de gestionar mi inscripción, pago e ingreso a este evento y enviarme información relacionada, según la Ley 1581 de 2012 y su política de tratamiento de datos. Puedo conocer, actualizar, corregir o pedir que se borren mis datos.';
+
+/* ---------- BASE DE ASOCIADOS ---------- */
+let ASO=new Map(),asoMeta=null,asoIds=[];
+const INACT=/(inact|retir|exclu|suspend|cancel|bloq|fallec)/;
+const asoTag=p=>p.asociado?'<span class="tag ok">Asociado</span>':'';
+function subAso(){if(!db)return;db.collection('asociados').onSnapshot(s=>{const m=new Map();let fe='';
+  for(const d of s.docs){const x=d.data();for(const it of x.items||[]){const[k,n,est]=String(it).split('|');if(k)m.set(k,{n:n||'',est:est||''})}if((x.fecha||'')>fe)fe=x.fecha}
+  ASO=m;asoIds=s.docs.map(d=>d.id);asoMeta=m.size?{fecha:fe}:null;rAso();if(view==='inscribir')asoUI()},()=>{})}
+function asoEstado(doc){const k=digits(doc);if(!ASO.size||k.length<4)return undefined;const a=ASO.get(k);if(!a)return{ok:false};return{ok:!INACT.test(norm(a.est)),n:a.n,est:a.est}}
+function campoAso(e){return(e?.campos||[]).find(c=>c.tipo==='si_no'&&/asociad/.test(norm(c.label)))}
+function formAso(){const f=$('#fIns'),e=ev();if(!f||!f.elements.documento)return false;const s=asoEstado(f.elements.documento.value);if(s)return s.ok;const c=campoAso(e);return c?f.elements['x_'+c.id]?.value==='Sí':false}
+function asoUI(){const f=$('#fIns'),m=$('#asoMsg');if(!m||!f.elements.documento)return;const s=asoEstado(f.elements.documento.value);
+  if(!s)m.hidden=true;else{m.hidden=false;m.className='asomsg '+(s.ok?'ok':s.n?'warn':'');m.textContent=s.ok?'✓ Asociado activo: '+s.n:s.n?'Está en la base de asociados con estado “'+s.est+'”: no recibe tarifa de asociado.':'No aparece en la base de asociados.'}
+  const c=campoAso(ev()),sel=c&&f.elements['x_'+c.id];if(s&&sel)sel.value=s.ok?'Sí':'No';
+  const t=$('#tot');if(t)t.textContent=money(total(ev(),acRead().length,formAso()))}
+$('#fIns').addEventListener('input',x=>{const n=x.target.name||'';if(n==='documento'||n.startsWith('x_'))asoUI()});
+function rAso(){const st=$('#asoSt');if(!st)return;const act=[...ASO.values()].filter(a=>!INACT.test(norm(a.est))).length;
+  st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
+  $('#asoDel').hidden=!asoMeta}
+$('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let rows;
+  try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
+  rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));const RD=/(documento|cedula|identificacion|^cc$|^nit|^doc)/;
+  const hi=rows.slice(0,10).findIndex(r=>r.some(c=>RD.test(norm(c))));
+  if(hi<0){modal('<h2>No encontré la columna del documento</h2><p>La primera fila del archivo debe tener los títulos, con una columna <b>Documento</b> o <b>Cédula</b> y otra <b>Nombre</b>.</p>');return}
+  const H=rows[hi].map(norm),ix=re=>H.findIndex(h=>re.test(h)),cd=ix(RD),cn=ix(/(nombre|asociado|razon social)/),ca=ix(/apellido/),ce=ix(/(estado|situacion|condicion)/);
+  const m=new Map(),cl=v=>String(v??'').replace(/\|/g,' ').trim();
+  for(const r of rows.slice(hi+1)){const k=digits(r[cd]);if(k.length<4)continue;m.set(k,k+'|'+(cl(cn>=0?r[cn]:'')+' '+cl(ca>=0?r[ca]:'')).trim().slice(0,60)+'|'+(ce>=0?cl(r[ce]).slice(0,24):''))}
+  if(!m.size){toast('No encontré documentos en el archivo.');return}
+  const L=[...m.values()],ina=L.filter(a=>INACT.test(norm(a.split('|')[2]))).length;
+  const b=modal(`<h2>Cargar base de asociados</h2><p>Encontré <b>${L.length.toLocaleString('es-CO')}</b> asociados${ce>=0?' ('+ina.toLocaleString('es-CO')+' inactivos o retirados)':''}.${asoMeta?' Reemplaza la base anterior de '+ASO.size.toLocaleString('es-CO')+'.':''}</p>
+    <p class=muted>Columnas reconocidas: Documento${cn>=0?', Nombre':''}${ca>=0?', Apellidos':''}${ce>=0?', Estado':' (sin columna Estado: todos quedan como activos)'}.</p><div class=row><button class="btn pri" id=asoGo type=button>Cargar ${L.length.toLocaleString('es-CO')}</button></div><p id=asoPr class=muted></p>`);
+  b.querySelector('#asoGo').onclick=async y=>{y.target.disabled=true;const pr=b.querySelector('#asoPr'),T=500,nl=Math.ceil(L.length/T),fe=new Date().toISOString(),viejos=[...asoIds],nuevos=new Set();
+    for(let i=0;i<nl;i++){const id='lote-'+i;nuevos.add(id);if(!await put('set','asociados/'+id,{items:L.slice(i*T,(i+1)*T),fecha:fe,por:me})){pr.textContent='Se detuvo la carga. Intenta de nuevo.';y.target.disabled=false;return}pr.textContent=`Guardando… ${Math.min(L.length,(i+1)*T).toLocaleString('es-CO')} de ${L.length.toLocaleString('es-CO')}`}
+    for(const id of viejos)if(!nuevos.has(id))await put('delete','asociados/'+id);
+    closeM();toast(`Base de asociados cargada: ${L.length.toLocaleString('es-CO')} personas.`)}};
+$('#asoDel').onclick=async()=>{if(!await ask(`¿Borrar la base de ${ASO.size.toLocaleString('es-CO')} asociados? Las inscripciones ya hechas no cambian.`,'Borrar base'))return;for(const id of [...asoIds])await put('delete','asociados/'+id);toast('Base de asociados borrada.')};
+
+/* ---------- EVENTO DE EJEMPLO (para pruebas y capacitación) ---------- */
+async function bannerEjemplo(fechaT,conLogo=true){const c=document.createElement('canvas');c.width=1600;c.height=520;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,1600,520);gr.addColorStop(0,'#044593');gr.addColorStop(1,'#022a5c');g.fillStyle=gr;g.fillRect(0,0,1600,520);
+  g.globalAlpha=.13;g.fillStyle='#fff';for(let i=0;i<16;i++){g.beginPath();g.arc(1180+((i*137)%400),40+((i*89)%400),18+(i*11)%60,0,7);g.fill()}g.globalAlpha=1;
+  g.fillStyle='#9fbb33';g.fillRect(0,476,1600,44);
+  g.fillStyle='#fff';g.beginPath();if(g.roundRect)g.roundRect(70,56,430,170,18);else g.rect(70,56,430,170);g.fill();
+  if(conLogo&&LOGO.complete&&LOGO.naturalWidth){const h=134,w=Math.min(400,LOGO.naturalWidth*h/LOGO.naturalHeight);g.drawImage(LOGO,70+(430-w)/2,74,w,w*LOGO.naturalHeight/LOGO.naturalWidth)}
+  else{g.fillStyle='#044593';g.font='700 64px Ubuntu,sans-serif';g.fillText('COOCALPRO',98,165)}
+  g.fillStyle='#9fbb33';g.font='700 34px Ubuntu,sans-serif';g.fillText('EVENTO DE EJEMPLO',72,300);
+  g.fillStyle='#fff';g.font='700 80px Ubuntu,sans-serif';g.fillText('Fiesta de fin de año',68,388);
+  g.font='34px Ubuntu,sans-serif';g.fillStyle='#d8e3f2';g.fillText(fechaT+' · 6:00 p. m. · Sede principal Coocalpro',72,446);
+  try{return await new Promise((ok,ko)=>{try{c.toBlob(b=>b?ok(b):ko(),'image/jpeg',.88)}catch(e){ko(e)}})}catch{return conLogo?bannerEjemplo(fechaT,false):null}}
+const EJ_PER=[
+ // nombre, documento, celular, correo, asociado, acompañantes, oficina, pago, ingreso(min atrás, punto, acomp. que entraron), refrigerio, origen, código enviado
+ ['Ana María Torres','900000001','3000000001','ana.torres@ejemplo.com',true,[['Juan Torres','900000101'],['Sofía Torres','']],'Principal',{estado:'verificado',medio:'PSE',ref:'PSE-48213'},[52,'Puerta 1',2],true,'inscripcion','WhatsApp'],
+ ['Carlos Pérez','900000002','3000000002','',true,[],'Sucursal Norte',{estado:'verificado',medio:'Ventanilla',ref:'Recibo 1520'},[38,'Puerta 2',0],false,'inscripcion','Mensaje de texto'],
+ ['Luz Marina Gómez','900000003','3000000003','luz.gomez@ejemplo.com',false,[['Pedro Gómez','900000103']],'Principal',{estado:'pendiente',medio:'Davivienda (cuenta de ahorros)',ref:'Transferencia 8891'},null,false,'inscripcion','Correo'],
+ ['Jorge Ramírez','900000004','3000000004','',false,[],'Sucursal Sur',{estado:'pendiente',medio:'',ref:''},null,false,'inscripcion',''],
+ ['Gloria Restrepo','900000005','3000000005','',true,[],'Principal',{estado:'cortesia',medio:'Cortesía (sin pago)',ref:'Invitada de gerencia'},[24,'Puerta 1',0],true,'inscripcion','WhatsApp'],
+ ['Andrés Castaño','900000006','3000000006','andres.castano@ejemplo.com',true,[['Valentina Castaño','900000106']],'Sucursal Norte',{estado:'verificado',medio:'Banco de Bogotá (cuenta corriente)',ref:'Consignación 77120'},null,false,'inscripcion','WhatsApp'],
+ ['Diana Ospina','900000007','3000000007','diana.ospina@ejemplo.com',false,[],'Sucursal Sur',{estado:'verificado',medio:'Susuerte',ref:'Giro 30455'},null,false,'importado',''],
+ ['Ricardo Mejía','900000008','3000000008','',false,[],'Principal',{estado:'verificado',medio:'PSE',ref:'PSE-50177'},[11,'Puerta 2',0],true,'puerta',''],
+ ['Paola Vargas','900000009','','paola.vargas@ejemplo.com',true,[],'Sucursal Norte',{estado:'pendiente',medio:'',ref:''},null,false,'inscripcion',''],
+ ['Hernán Zapata','900000010','3000000010','',false,[['Martha Zapata','']],'Sucursal Sur',{estado:'verificado',medio:'PSE',ref:'PSE-50301'},null,false,'inscripcion','WhatsApp']];
+const EJ_COD=['EJM2A3','EJM3B4','EJM4C5','EJM5D6','EJM6E7','EJM7F8','EJM8G9','EJM9H2','EJMA2K','EJMB3P'];
+const EJ_ASO=['900000001|Ana María Torres|Activo','900000002|Carlos Pérez|Activo','900000005|Gloria Restrepo|Activo','900000006|Andrés Castaño|Activo','900000009|Paola Vargas|Activo','900000010|Hernán Zapata|Retirado','900000020|Marta Lucía Henao|Activo'];
+async function crearEjemplo(){if(!db)return;const ya=EV.find(e=>e.ejemplo);if(ya){toast('Ya existe el evento de ejemplo. Bórralo si quieres crearlo de nuevo.');pick(ya.id);return}
+  if(!await ask('Se creará un evento de ejemplo completo: imagen, preguntas, tarifa de asociados, refrigerio y 10 personas ficticias con pagos, ingresos y entregas. Sirve para probar todo y se borra con un botón. ¿Crearlo?','Crear ejemplo'))return;
+  const bt=$('#ejBtn');bt.disabled=true;bt.textContent='Creando ejemplo…';
+  try{const d=new Date();d.setDate(d.getDate()+10);const fecha=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    let imagen='';if(AS){try{const bl=await bannerEjemplo(fechaTxt(fecha));if(bl)imagen=(await AS.upload(bl,{type:'image/jpeg'})).id}catch{}}
+    const id='ejemplo-'+Date.now().toString(36),ahora=Date.now();
+    const e={nombre:'EJEMPLO · Fiesta de fin de año',fecha,hora:'18:00',lugar:'Sede principal Coocalpro',valor:30000,valorAso:15000,valorAcomp:10000,cupo:60,maxAcomp:3,kitNombre:'Refrigerio',kitAcomp:true,
+      campos:[{id:'c1',label:'¿Es asociado(a) de la cooperativa?',tipo:'si_no',opciones:[],req:false},{id:'c2',label:'Oficina',tipo:'opciones',opciones:['Principal','Sucursal Norte','Sucursal Sur'],req:true},{id:'c3',label:'¿Alguna restricción alimentaria?',tipo:'texto',opciones:[],req:false}],
+      cerrado:false,imagen,ejemplo:true,creado:new Date().toISOString()};
+    if(!await put('set','eventos/'+id,e))throw 0;
+    if(!ASO.size)await put('set','asociados/lote-ejemplo',{items:EJ_ASO,fecha:new Date().toISOString(),por:me,ejemplo:true});
+    for(let i=0;i<EJ_PER.length;i++){const[nombre,documento,celular,correo,aso,ac,ofi,pg,ing,kit,origen,env]=EJ_PER[i];const acomp=ac.map(([n,dd])=>({nombre:n,documento:dd}));
+      const hc=new Date(ahora-(EJ_PER.length-i)*86400000/3).toISOString(),t=total(e,acomp.length,aso);
+      const rec={eventoId:id,codigo:EJ_COD[i],nombre,documento,docN:documento,celular,correo,extra:{c1:aso?'Sí':'No',c2:ofi,c3:i===0?'Vegetariana':''},acomp,asociado:aso,
+        pago:{...pg,valor:t,...(pg.estado==='verificado'||pg.estado==='cortesia'?{por:me,fechaVer:hc}:{})},
+        ingreso:ing?{hora:new Date(ahora-ing[0]*60000).toISOString(),por:me,acompIn:ing[2],punto:ing[1]}:null,
+        kit:kit&&ing?{n:1+ing[2],hora:new Date(ahora-ing[0]*60000+90000).toISOString(),por:me,punto:ing[1]}:null,
+        autoriza:{fecha:hc,por:me,via:origen},origen,creado:hc,creadoPor:me,...(env?{enviado:{via:env,fecha:hc,por:me}}:{})};
+      if(!await put('set','inscritos/'+id+'-'+(i+1),rec))throw 0}
+    pick(id);toast('Evento de ejemplo creado.');guiaEjemplo()}
+  catch{toast('No se pudo crear todo el ejemplo. Revisa la conexión e intenta de nuevo.')}
+  bt.disabled=false;bt.textContent='Evento de ejemplo'}
+$('#ejBtn').onclick=crearEjemplo;
+function guiaEjemplo(){modal(`<h2>Cómo probar con el evento de ejemplo</h2>
+<p class=muted>Las 10 personas son ficticias. Sus documentos van de <b>900000001</b> a <b>900000010</b>. Escríbelos en Puerta (modo <b>Documento o nombre</b>) o en Inscripción.</p>
+<div class=guiaa><h3>Puerta: registrar ingreso</h3><p class=muted style="font-size:14px">Cada persona entra una sola vez: si la escaneas de nuevo, sale en rojo.</p><ul>
+<li><b>900000106</b>: es el documento de Valentina, acompañante de Andrés. Encuentra al titular → <b>verde</b>, entran los dos.</li>
+<li><b>900000004</b> (Jorge): <b>ámbar</b>, debe el pago. Prueba <b>Registrar pago y dar ingreso</b>.</li>
+<li><b>900000003</b> (Luz Marina): ámbar, dice que pagó por Davivienda pero falta verificar.</li>
+<li><b>900000001</b> (Ana): <b>rojo</b>, ya había ingresado.</li>
+<li>Código <b>EJM8G9</b> (Diana) → verde. Parte de un nombre, como <b>zapata</b> (Hernán) → verde.</li>
+<li><b>12345678</b>: nadie lo tiene → <b>No está inscrito</b>, con el botón para inscribir en la puerta.</li></ul>
+<h3>Puerta: entregar refrigerio</h3><ul>
+<li>Toca <b>Entregar Refrigerio</b> arriba.</li>
+<li><b>900000002</b> (Carlos): entró pero no ha recibido → verde, entrega 1.</li>
+<li><b>900000005</b> (Gloria): ya recibió → rojo.</li>
+<li><b>900000009</b> (Paola): no ha entrado → ámbar.</li></ul>
+<h3>Inscripción</h3><ul>
+<li>Documento <b>900000020</b>: aparece como <b>asociada activa</b> (Marta Lucía Henao) y el total baja a la tarifa de asociado.</li>
+<li><b>900000010</b>: asociado <b>retirado</b>, paga tarifa completa.</li>
+<li>Agrega un acompañante sin nombre, o deja sin marcar la autorización de datos: no deja guardar.</li>
+<li><b>Enviar código</b> en cualquier persona: mira la imagen del evento arriba del QR y descarga la imagen.</li></ul>
+<h3>Lo demás</h3><ul>
+<li><b>Pagos</b>: 3 por verificar y el botón <b>Recordar pagos pendientes</b>.</li>
+<li><b>Asistencia</b>: llegadas por hora, por puerta, refrigerios entregados y los Excel.</li>
+<li><b>Personas</b>: la base de asociados de ejemplo y el historial de cada persona.</li></ul>
+<p>Cuando termines, en <b>Eventos</b> toca <b>Borrar ejemplo</b>: se borran el evento, sus personas y los asociados de ejemplo.</p></div>`)}
+async function borrarEjemplo(id){const e=EV.find(x=>x.id===id);if(!e?.ejemplo)return;
+  if(!await ask('¿Borrar el evento de ejemplo con todas sus personas, pagos, ingresos y entregas? Tus eventos reales no se tocan.','Borrar ejemplo'))return;
+  try{const s=await db.collection('inscritos').where('eventoId','==',id).get();let n=0;for(const d of s.docs){await put('delete','inscritos/'+d.id);if(++n%5===0)toast(`Borrando… ${n} de ${s.size}`)}
+    if(asoIds.includes('lote-ejemplo'))await put('delete','asociados/lote-ejemplo');
+    await put('delete','eventos/'+id);if(cur===id)pick(null);toast('Evento de ejemplo borrado.')}catch{toast('No se pudo borrar todo. Intenta de nuevo.')}}
+
+/* ---------- imagen de encabezado del evento ---------- */
+const okImg=e=>!!(e&&e.imagen&&/^[A-Za-z0-9_-]{8,64}$/.test(e.imagen));
+const evImgSrc=e=>'/_blob/'+e.imagen;
+const evImgHTML=(e,cls)=>okImg(e)?`<img class="${cls}" src="${evImgSrc(e)}" alt="Imagen del evento ${esc(e.nombre)}">`:'';
+function cargarImg(u){return new Promise(r=>{const i=new Image();if(!/^(blob|data):/.test(u))i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u})}
+async function evImg(e){if(!okImg(e))return null;try{const u=window.__blobURL?await window.__blobURL(e.imagen):evImgSrc(e);return u?await cargarImg(u):null}catch{return null}}
+function setBan(e){const b=$('#insBan');if(!b)return;if(okImg(e)){if(b.dataset.img!==e.imagen){b.dataset.img=e.imagen;b.setAttribute('src',evImgSrc(e))}b.hidden=false}else{b.hidden=true;delete b.dataset.img;b.removeAttribute('src')}}
+
+/* ---------- EVENTOS ---------- */
+function rEventos(){const el=$('#evList');
+  if(!evOk&&!EV.length){el.innerHTML='<p class=muted>Cargando eventos…</p>';return}
+  if(!EV.length){el.innerHTML='<div class=empty><h2>Aún no hay eventos</h2><p class=muted>Crea el primero con su formulario de inscripción.</p></div>';return}
+  el.innerHTML=EV.map(e=>`<article class="tk${e.id===cur?' on':''}"><div class=tkm>${evImgHTML(e,'evimg')}
+    <div class=date>${esc(fechaTxt(e.fecha))}${e.hora?' · '+esc(e.hora):''}${e.cerrado?' · <span class="tag bad">Inscripciones cerradas</span>':''}</div>
+    <h3>${esc(e.nombre)}</h3>${e.lugar?`<p class=muted>${esc(e.lugar)}</p>`:''}
+    <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(e.valorAso!==''&&e.valorAso!=null?' (asociados '+esc(money(e.valorAso))+')':'')+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} · ${Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes'}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}${e.kitNombre?' · Entrega: '+esc(e.kitNombre):''}</p>
+    <div class=row style="margin-top:6px"><button class="btn sm ghost" data-ed="${esc(e.id)}" type=button>Editar</button><button class="btn sm ghost" data-dup="${esc(e.id)}" type=button>Duplicar</button>${e.ejemplo?`<button class="btn sm" data-ejg type=button>Guía de pruebas</button><button class="btn sm ghost" data-ejdel="${esc(e.id)}" type=button>Borrar ejemplo</button>`:`<button class="btn sm ghost" data-del="${esc(e.id)}" type=button>Eliminar</button>`}</div></div>
+    <div class=tks><button class="btn pri" data-go=puerta data-id="${esc(e.id)}" type=button>Puerta</button><button class=btn data-go=inscribir data-id="${esc(e.id)}" type=button>Inscribir</button><button class=btn data-go=pagos data-id="${esc(e.id)}" type=button>Pagos</button><button class=btn data-go=asistencia data-id="${esc(e.id)}" type=button>Asistencia</button></div></article>`).join('')}
+$('#evList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go)return pick(b.dataset.id,b.dataset.go);
+  if(b.dataset.ejg!==undefined)return guiaEjemplo();
+  if(b.dataset.ejdel)return borrarEjemplo(b.dataset.ejdel);
+  if(b.dataset.ed)return evForm(EV.find(x=>x.id===b.dataset.ed));
+  if(b.dataset.dup){const o=EV.find(x=>x.id===b.dataset.dup);return evForm({...o,id:null,nombre:o.nombre+' (copia)',fecha:'',cerrado:false})}
+  if(b.dataset.del){const o=EV.find(x=>x.id===b.dataset.del);let n=0;try{n=(await db.collection('inscritos').where('eventoId','==',o.id).limit(1000).get()).size}catch{}
+    if(n){modal(`<h2>No se puede eliminar</h2><p>“${esc(o.nombre)}” tiene ${n} inscritos. Su historial de asistencia hace parte de la base de datos de personas. Si ya no quieres recibir inscripciones, edítalo y marca “Inscripciones cerradas”.</p>`);return}
+    if(await ask('¿Eliminar el evento “'+o.nombre+'”? No tiene inscritos.','Eliminar')){await put('delete','eventos/'+o.id);if(cur===o.id)pick(null)}}});
+$('#nuevoEv').onclick=()=>evForm(null);
+function evForm(e){
+  const nuevo=!e;e=e||{campos:[{id:'c'+Math.random().toString(36).slice(2,8),label:'¿Es asociado(a) de la cooperativa?',tipo:'si_no',req:false}],maxAcomp:2,valor:0,valorAcomp:0};
+  const b=modal(`<h2>${e.id?'Editar evento':'Nuevo evento'}</h2>
+  <form id=fEv style="display:grid;gap:12px" novalidate>
+    <label><span class=req>Nombre del evento</span><input name=nombre value="${esc(e.nombre)}" required></label>
+    <div class=g2><label><span class=req>Fecha</span><input type=date name=fecha value="${esc(e.fecha)}" required></label><label>Hora<input type=time name=hora value="${esc(e.hora)}"></label></div>
+    <label>Lugar<input name=lugar value="${esc(e.lugar)}"></label>
+    <div class=g2><label>Valor por persona (0 = gratis)<input type=number min=0 step=100 name=valor value="${esc(e.valor??0)}" inputmode=numeric></label><label>Valor por acompañante<input type=number min=0 step=100 name=valorAcomp value="${esc(e.valorAcomp??0)}" inputmode=numeric></label></div>
+    <div class=g2><label>Cupo total de personas (vacío = sin límite)<input type=number min=0 name=cupo value="${esc(e.cupo||'')}" inputmode=numeric></label><label>Máximo de acompañantes por inscrito<input type=number min=0 max=20 name=maxAcomp value="${esc(e.maxAcomp??0)}" inputmode=numeric></label></div>
+    <div class=g2><label>Valor para asociados (vacío = igual al valor por persona)<input type=number min=0 step=100 name=valorAso value="${esc(e.valorAso??'')}" inputmode=numeric></label><span></span></div>
+    <fieldset><legend>Entrega en el evento</legend><p class=muted style="font-size:14px">Si entregan kit, refrigerio o regalo, escríbelo aquí. En la Puerta aparece el modo de entrega, para que nadie reciba dos veces.</p>
+      <div class=g2><label>¿Qué se entrega? (vacío = nada)<input name=kitNombre value="${esc(e.kitNombre||'')}" placeholder="Kit, refrigerio, regalo…" maxlength=40></label><label class=chk style="align-self:end"><input type=checkbox name=kitAcomp ${e.kitAcomp?'checked':''}> También uno por cada acompañante</label></div></fieldset>
+    ${AS?`<fieldset><legend>Imagen del encabezado</legend><p class=muted style="font-size:14px">La pieza gráfica del evento. Sale arriba en la inscripción, en la tarjeta del evento y en la imagen del QR que se envía.</p>
+      ${okImg(e)?`<div class=row>${evImgHTML(e,'evprev')}<label class=chk><input type=checkbox name=quitarImg> Quitar la imagen</label></div>`:''}
+      <label>${okImg(e)?'Cambiar por otra imagen':'Subir imagen'}<input type=file name=imagen accept="image/*"></label></fieldset>`:''}
+    <fieldset><legend>Preguntas propias del formulario</legend><p class=muted style="font-size:14px">Nombre, documento, celular y correo ya vienen siempre. Agrega aquí lo que este evento necesite saber.</p><div id=cmp style="display:grid;gap:10px"></div><button type=button class="btn sm" id=addC>Agregar pregunta</button></fieldset>
+    ${e.id?`<label class=chk><input type=checkbox name=cerrado ${e.cerrado?'checked':''}> Inscripciones cerradas (la puerta sigue funcionando)</label>`:''}
+    <div class=row><button class="btn pri">${nuevo?'Crear evento':'Guardar cambios'}</button></div>
+  </form>`);
+  const C=b.querySelector('#cmp');
+  const row=c=>`<div class=cr data-id="${esc(c.id)}" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:10px">
+    <label>Pregunta<input data-k=label value="${esc(c.label)}"></label>
+    <label>Tipo<select data-k=tipo><option value=texto ${c.tipo==='texto'?'selected':''}>Texto</option><option value=si_no ${c.tipo==='si_no'?'selected':''}>Sí / No</option><option value=opciones ${c.tipo==='opciones'?'selected':''}>Lista de opciones</option></select></label>
+    <button type=button class="btn sm ghost" data-rm aria-label="Quitar pregunta">Quitar</button>
+    <label style="grid-column:1/-1" ${c.tipo==='opciones'?'':'hidden'} data-op>Opciones, separadas por coma<input data-k=opciones value="${esc((c.opciones||[]).join(', '))}"></label>
+    <label class=chk style="grid-column:1/-1"><input type=checkbox data-k=req ${c.req?'checked':''}> Obligatoria</label></div>`;
+  C.innerHTML=(e.campos||[]).map(row).join('');
+  b.querySelector('#addC').onclick=()=>{C.insertAdjacentHTML('beforeend',row({id:'c'+Math.random().toString(36).slice(2,8),label:'',tipo:'texto'}));C.lastElementChild.querySelector('input').focus()};
+  C.addEventListener('click',x=>{if(x.target.dataset.rm!==undefined)x.target.closest('.cr').remove()});
+  C.addEventListener('change',x=>{if(x.target.dataset.k==='tipo')x.target.closest('.cr').querySelector('[data-op]').hidden=x.target.value!=='opciones'});
+  b.querySelector('#fEv').onsubmit=async x=>{x.preventDefault();const f=x.target,v=n=>f.elements[n]?.value.trim()||'';
+    if(!v('nombre')||!v('fecha')){toast('Falta el nombre o la fecha del evento.');return}
+    const campos=[...C.querySelectorAll('.cr')].map(r=>({id:r.dataset.id,label:r.querySelector('[data-k=label]').value.trim(),tipo:r.querySelector('[data-k=tipo]').value,opciones:r.querySelector('[data-k=opciones]').value.split(',').map(s=>s.trim()).filter(Boolean),req:r.querySelector('[data-k=req]').checked})).filter(c=>c.label);
+    const id=e.id||db.collection('eventos').doc().id;
+    const data={nombre:v('nombre'),fecha:v('fecha'),hora:v('hora'),lugar:v('lugar'),valor:Number(v('valor'))||0,valorAcomp:Number(v('valorAcomp'))||0,cupo:Number(v('cupo'))||0,maxAcomp:Math.min(20,Number(v('maxAcomp'))||0),valorAso:v('valorAso')===''?'':Math.max(0,Number(v('valorAso'))||0),kitNombre:v('kitNombre').slice(0,40),kitAcomp:!!f.elements.kitAcomp?.checked,campos,cerrado:!!f.elements.cerrado?.checked,imagen:f.elements.quitarImg?.checked?'':(e.imagen||''),creado:e.creado||new Date().toISOString()};
+    const fi=f.elements.imagen?.files?.[0];
+    if(fi){if(!/^image\//.test(fi.type)){toast('La imagen del encabezado debe ser una foto o imagen (JPG o PNG).');return}
+      const bt=f.querySelector('button.pri');bt.disabled=true;bt.textContent='Subiendo imagen…';
+      try{const bl=await achicar(fi,2000);const r=await AS.upload(bl,{type:bl.type||fi.type});data.imagen=r.id}
+      catch(er){bt.disabled=false;bt.textContent=nuevo?'Crear evento':'Guardar cambios';toast(er?.code==='too_large'?'La imagen es muy pesada (máximo 20 MB).':'No se pudo subir la imagen. Intenta de nuevo.');return}}
+    closeM();if(await put('set','eventos/'+id,data)){toast(e.id?'Evento actualizado.':'Evento creado.');if(!e.id)pick(id)}};
+}
+
+/* ---------- INSCRIPCIÓN ---------- */
+const fld=(n,l,v,req,attr='')=>`<label><span class="${req?'req':''}">${esc(l)}</span><input name="${n}" value="${esc(v)}" ${attr}></label>`;
+function campo(c,v){const n='x_'+c.id,l=`<span class="${c.req?'req':''}">${esc(c.label)}</span>`;
+  if(c.tipo==='si_no')return`<label>${l}<select name="${n}"><option value=""></option><option ${v==='Sí'?'selected':''}>Sí</option><option ${v==='No'?'selected':''}>No</option></select></label>`;
+  if(c.tipo==='opciones')return`<label>${l}<select name="${n}"><option value=""></option>${(c.opciones||[]).map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+  return`<label>${l}<input name="${n}" value="${esc(v)}"></label>`}
+function buildForm(pre){const e=ev(),f=$('#fIns');if(!e){f.innerHTML='';return}
+  const p=pre||(editId&&INS.find(x=>x.id===editId))||{};
+  setBan(e);$('#insTit').textContent=p.id?'Editar inscripción':'Inscripción';
+  $('#insSub').textContent=e.nombre+' · '+fechaTxt(e.fecha)+(e.lugar?' · '+e.lugar:'')+(e.cerrado?' · Inscripciones cerradas':'');
+  const conPago=Number(e.valor)>0||Number(e.valorAcomp)>0,pg=p.pago||{};
+  f.innerHTML=`<h2>${p.id?'Datos de '+esc(p.nombre):fromDoor?'Inscripción en la puerta':'Nueva persona'}</h2>
+  ${fld('nombre','Nombre completo',p.nombre,true)}
+  <div class=g2>${fld('documento','Documento',p.documento,true,'inputmode=numeric')}${fld('celular','Celular',p.celular,false,'inputmode=tel')}</div>
+  <p id=asoMsg class=asomsg hidden></p>
+  ${fld('correo','Correo',p.correo,false,'type=email')}
+  ${(e.campos||[]).map(c=>campo(c,p.extra?.[c.id])).join('')}
+  ${Number(e.maxAcomp)>0?`<fieldset><legend>Acompañantes <span class=muted>(máximo ${esc(e.maxAcomp)})</span></legend><div class=step><button type=button class=btn data-ac=-1 aria-label="Uno menos">−</button><output id=nAc>${nA(p)}</output><button type=button class=btn data-ac=1 aria-label="Uno más">+</button></div><div id=acL style="display:grid;gap:10px"></div></fieldset>`:''}
+  ${conPago?`<fieldset><legend>Pago</legend><p class=total>Total a pagar: <b id=tot></b></p>
+    <div class=g2><label>Medio de pago<select name=medio><option value="">Aún no ha pagado</option>${MEDIOS.map(m=>`<option ${pg.medio===m?'selected':''}>${m}</option>`).join('')}</select></label><label>Referencia, N.º de recibo o comprobante<input name=ref value="${esc(pg.ref)}"></label></div>
+    ${AS?`<label>Foto o PDF del comprobante${pg.comp?' (ya tiene uno: '+compLink(p)+')':''}<input type=file name=comp accept="image/*,application/pdf"></label>`:''}
+    <label class=chk><input type=checkbox name=verif ${pg.estado==='verificado'?'checked':''}> Pago verificado: ya revisé el comprobante o la transacción</label></fieldset>`:''}
+  <label class="chk hd"><input type=checkbox name=autoriza ${p.autoriza?'checked':''}><span><span class=req>La persona autoriza el tratamiento de sus datos personales</span><small>${HD_TXT}</small></span></label>
+  <div class=row><button class="btn pri">${p.id?'Guardar cambios':fromDoor?'Inscribir y dar ingreso':'Guardar inscripción'}</button>${p.id||fromDoor?'<button type=button class=btn id=cancelEd>Cancelar</button>':''}</div>`;
+  f.dataset.id=p.id||'';acRender(p.acomp||[]);asoUI();
+  if(fromDoor&&!p.id)f.elements.documento.value=fromDoor.doc||'',f.elements.nombre.value=fromDoor.nombre||'';
+}
+function acRead(){return $$('#acL .ac').map(r=>({nombre:r.querySelector('[data-a=n]').value.trim(),documento:r.querySelector('[data-a=d]').value.trim()}))}
+function acRender(list){const L=$('#acL');if(L)L.innerHTML=list.map((a,i)=>`<div class="ac g2"><label><span class=req>Acompañante ${i+1}: nombre completo</span><input data-a=n value="${esc(a.nombre)}"></label><label>Documento<input data-a=d value="${esc(a.documento)}" inputmode=numeric></label></div>`).join('');
+  const o=$('#nAc');if(o)o.textContent=list.length;const t=$('#tot');if(t)t.textContent=money(total(ev(),list.length,formAso()))}
+$('#fIns').addEventListener('click',x=>{const b=x.target.closest('button');if(!b)return;
+  if(b.dataset.ac){const l=acRead(),m=Number(ev().maxAcomp)||0;if(b.dataset.ac==='1'&&l.length<m)l.push({nombre:'',documento:''});else if(b.dataset.ac==='-1')l.pop();acRender(l)}
+  if(b.id==='cancelEd'){const d=fromDoor;editId=null;fromDoor=null;buildForm();if(d)location.hash='puerta'}});
+$('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.target,e=ev();if(!e)return;
+  const v=n=>(f.elements[n]?.value||'').trim(),id=f.dataset.id,old=id?INS.find(p=>p.id===id):null;
+  if(!v('nombre')||!v('documento')){toast('Faltan el nombre o el documento.');return}
+  for(const c of e.campos||[])if(c.req&&!v('x_'+c.id)){toast('Falta responder: '+c.label);f.elements['x_'+c.id]?.focus();return}
+  if(!f.elements.autoriza?.checked){toast('Falta la autorización de tratamiento de datos personales (Ley 1581 de 2012).');f.elements.autoriza?.focus();return}
+  const doc=digits(v('documento'))||v('documento');
+  const dup=INS.find(p=>p.id!==id&&(digits(p.documento)||p.documento)===doc);
+  if(dup){modal(`<h2>Ya está inscrito</h2><p>${esc(dup.nombre)} (documento ${esc(dup.documento)}) ya está inscrito en este evento con el código <b>${esc(dup.codigo)}</b>.</p><div class=row><button class="btn pri" id=vQR type=button>Ver su QR</button><button class=btn id=vEd type=button>Editar sus datos</button></div>`);
+    $('#vQR').onclick=()=>showQR(dup);$('#vEd').onclick=()=>{closeM();editId=dup.id;buildForm()};return}
+  const acomp=acRead(),sinN=acomp.findIndex(a=>!a.nombre);
+  if(sinN>=0){toast(`Escribe el nombre del acompañante ${sinN+1}, o quítalo con el botón −.`);$$('#acL [data-a=n]')[sinN]?.focus();return}
+  if(!id&&e.cerrado&&!fromDoor&&!await ask('Las inscripciones de este evento están cerradas. ¿Inscribir de todas formas?'))return;
+  if(Number(e.cupo)){const usados=INS.filter(p=>p.id!==id).reduce((s,p)=>s+1+nA(p),0);if(usados+1+acomp.length>e.cupo&&!await ask(`Se pasa del cupo: ya hay ${usados} de ${e.cupo} personas. ¿Inscribir de todas formas?`))return}
+  const extra={};for(const c of e.campos||[])extra[c.id]=v('x_'+c.id);
+  const aso=formAso(),t=total(e,acomp.length,aso),medio=v('medio');
+  const pago=t<=0?{estado:'no_aplica',valor:0}:{estado:medio.startsWith('Cortesía')?'cortesia':f.elements.verif?.checked?'verificado':'pendiente',medio,ref:v('ref'),valor:t,
+    ...((f.elements.verif?.checked||medio.startsWith('Cortesía'))&&old?.pago?.estado!=='verificado'?{por:me,fechaVer:new Date().toISOString()}:{})};
+  if(old?.pago?.comp&&t>0)pago.comp=old.pago.comp;const compF=f.elements.comp?.files?.[0];
+  const datos={nombre:v('nombre'),documento:v('documento'),docN:digits(v('documento')),celular:v('celular'),correo:v('correo'),extra,acomp,pago,asociado:aso,autoriza:old?.autoriza||{fecha:new Date().toISOString(),por:me,via:fromDoor?'puerta':'inscripcion'}};
+  if(old){local(id,datos);put('update','inscritos/'+id,datos);if(compF)subirComp(id,compF);toast('Datos actualizados.');editId=null;buildForm();return}
+  const nid=db?db.collection('inscritos').doc().id:'l'+Date.now(),rec={eventoId:e.id,codigo:codigo(),...datos,ingreso:null,origen:fromDoor?'puerta':'inscripcion',creado:new Date().toISOString(),creadoPor:me};
+  local(nid,rec);put('set','inscritos/'+nid,rec);if(compF)subirComp(nid,compF);
+  if(fromDoor){fromDoor=null;buildForm();location.hash='puerta';setTimeout(()=>checkin(INS.find(p=>p.id===nid)),80);return}
+  buildForm();f.elements.nombre.focus();showQR(INS.find(p=>p.id===nid))});
+const ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function codigo(){let c;do{c='';for(const b of crypto.getRandomValues(new Uint8Array(6)))c+=ALF[b%ALF.length]}while(INS.some(x=>x.codigo===c));return c}
+function rLista(){const e=ev();if(!e)return;setBan(e);const q=norm($('#qIns').value);
+  if(!$('#fIns').innerHTML)buildForm();
+  let l=[...INS].sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));
+  if(q)l=l.filter(p=>norm(p.nombre).includes(q)||digits(p.documento).includes(digits(q)||'@@')||norm(p.codigo)===q);
+  const per=INS.reduce((s,p)=>s+1+nA(p),0);
+  $('#nIns').textContent=`${INS.length} inscritos · ${per} personas con acompañantes${Number(e.cupo)?' · cupo '+e.cupo:''}`;
+  $('#lIns').innerHTML=!insOk&&!INS.length?'<p class=muted>Cargando…</p>':!l.length?`<p class=muted>${q?'Nadie coincide con la búsqueda.':'Todavía no hay inscritos.'}</p>`:
+    l.slice(0,150).map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>Doc. ${esc(p.documento)} · ${esc(p.codigo)}${nA(p)?' · +'+nA(p)+' acomp.':''}${p.celular?' · '+esc(p.celular):''}</small><div class=row style="gap:6px;margin-top:4px">${asoTag(p)}${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':'<span class=tag>Código sin enviar</span>'}${p.ingreso?'<span class="tag ok">Ingresó '+esc(hora(p.ingreso.hora))+'</span>':''}</div></div>
+    <div class=row style="gap:6px"><button class="btn sm" data-qr="${esc(p.id)}" type=button>Enviar código</button><button class="btn sm ghost" data-ed="${esc(p.id)}" type=button>Editar</button><button class="btn sm ghost" data-rm="${esc(p.id)}" type=button aria-label="Borrar inscripción">Borrar</button></div></div>`).join('')+(l.length>150?`<p class=muted>Mostrando 150 de ${l.length}. Usa la búsqueda.</p>`:'')}
+$('#qIns').oninput=rLista;$('#envTodos').onclick=()=>envioMasivo();
+$('#lIns').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b)return;const p=INS.find(i=>i.id===(b.dataset.qr||b.dataset.ed||b.dataset.rm));if(!p)return;
+  if(b.dataset.qr)showQR(p);
+  if(b.dataset.ed){editId=p.id;fromDoor=null;buildForm();$('#fIns').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.rm&&await ask(`¿Borrar la inscripción de ${p.nombre}?${p.ingreso?' Ya tiene ingreso registrado.':''}`,'Borrar')){local(p.id,null,true);put('delete','inscritos/'+p.id)}});
+
+/* ---------- QR y mensaje ---------- */
+function qrM(t){const q=qrcode(0,'M');q.addData(t);q.make();return{n:q.getModuleCount(),d:(r,c)=>q.isDark(r,c)}}
+function qrSvg(t){if(typeof qrcode!=='function')return'<p class=muted>No cargó el generador de QR. Usa el código.</p>';const{n,d}=qrM(t);let p='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(d(r,c))p+=`M${c+3} ${r+3}h1v1h-1z`;return`<svg viewBox="0 0 ${n+6} ${n+6}" shape-rendering="crispEdges" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
+function msg(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Tu inscripción a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}${e.lugar?', '+e.lugar:''}) quedó registrada${nA(p)?' con '+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}. Tu código de ingreso es ${p.codigo}. En la entrada muestra tu código QR o di tu número de documento.${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p),p.asociado))} está pendiente. Envía el comprobante antes del evento para entrar por la fila rápida.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function medHTML(){return`<ul><li>Ventanilla de Coocalpro</li><li>PSE: <a href="${PSE_URL}" target=_blank rel=noopener>pagar en línea</a></li><li>Davivienda, cuenta de ahorros <b>086000688944</b></li><li>Banco de Bogotá, cuenta corriente <b>281-03936-2</b></li><li>Susuerte</li></ul>`}
+const intl=c=>{const d=digits(c);return d.length===10?'57'+d:d};
+function msgCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu codigo de ingreso a ${e.nombre} (${fechaTxt(e.fecha)}) es ${p.codigo}. Muestralo o di tu documento en la entrada.${pagoOk(p)?'':' Pago pendiente: '+money(total(e,nA(p),p.asociado))+'. Paga por PSE: '+PSE_URL}`}
+function enlaces(p,k){const e=ev(),c=intl(p.celular),pg=k==='pago',m=pg?msgPago(p):msg(p),su=pg?'Recordatorio de pago: '+e.nombre:'Tu código de ingreso: '+e.nombre;
+  return{wa:c?`https://wa.me/${c}?text=${encodeURIComponent(m)}`:'',sms:c?`sms:+${c}?&body=${encodeURIComponent(pg?msgPagoCorto(p):msgCorto(p))}`:'',
+    gm:p.correo?`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.correo)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`:'',
+    mt:p.correo?`mailto:${encodeURIComponent(p.correo)}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`:''}}
+function envioHTML(p,sm,k){const l=enlaces(p,k),c='btn'+(sm?' sm':'');
+  return`<div class=env data-pid="${esc(p.id)}" data-k="${k==='pago'?'pago':'codigo'}">${l.wa?`<a class="${c} wa" data-via=WhatsApp href="${esc(l.wa)}" target=_blank rel=noopener>WhatsApp</a><a class="${c}" data-via="Mensaje de texto" href="${esc(l.sms)}" target=_blank rel=noopener>Mensaje de texto</a>`:''}${l.gm?`<a class="${c}" data-via=Correo href="${esc(l.gm)}" target=_blank rel=noopener>Correo (Gmail)</a><a class="${c} ghost" data-via=Correo href="${esc(l.mt)}" target=_blank rel=noopener>Otro correo</a>`:''}${!l.wa&&!l.gm?'<span class=muted>No tiene celular ni correo. Edita sus datos para agregarlos.</span>':''}</div>`}
+function contactHTML(p){const c=intl(p.celular);return c?`<span class=ct><a class="btn sm ghost" href="tel:+${c}">Llamar ${esc(p.celular)}</a><a class="btn sm ghost" href="https://wa.me/${c}" target=_blank rel=noopener>WhatsApp</a></span>`:''}
+function marcarEnvio(id,via,k){const p=INS.find(i=>i.id===id);if(!p)return;const env={via,fecha:new Date().toISOString(),por:me},f=k==='pago'?'recordado':'enviado';local(id,{[f]:env});put('update','inscritos/'+id,{[f]:env})}
+document.addEventListener('click',x=>{const a=x.target.closest('a[data-via]');if(!a)return;const w=a.closest('[data-pid]');if(w){marcarEnvio(w.dataset.pid,a.dataset.via,w.dataset.k);const r=a.closest('.envrow');if(r)r.classList.add('hecho')}});
+function showQR(p){if(!p)return;const e=ev();
+  const b=modal(`${evImgHTML(e,'evban')}<div class=qrbox><div class=qr>${qrSvg(p.codigo)}</div><div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)}</span><h2>${esc(p.nombre)}</h2><span class=code>${esc(p.codigo)}</span><span>Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div></div>
+  ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p),p.asociado))}</b>${medHTML()}</div>`}
+  <h3 style="font-size:18px">Enviar el código</h3>${envioHTML(p)}
+  <div class=row>${DL?'<button class="btn pri" id=qDl type=button>Descargar imagen del QR</button>':''}<button class=btn id=qCp type=button>Copiar mensaje</button><button class=btn id=qBig type=button>Ver QR en grande</button></div>
+  ${p.enviado?`<small class=muted>Último envío: ${esc(p.enviado.via)}, ${esc(new Date(p.enviado.fecha).toLocaleString('es-CO'))}</small>`:''}
+  <p class=muted style="font-size:14px">WhatsApp, el mensaje de texto y el correo se abren con el mensaje ya escrito: solo hay que darle Enviar. Por WhatsApp también puedes adjuntar la imagen del QR descargada. Si no la trae, en la puerta basta con su documento o el código.</p>`);
+  b.querySelector('#qCp').onclick=async()=>{try{await navigator.clipboard.writeText(msg(p));toast('Mensaje copiado.')}catch{toast('No se pudo copiar.')}};
+  const d=b.querySelector('#qDl');if(d)d.onclick=()=>qrPng(p,true);
+  b.querySelector('#qBig').onclick=()=>{modal(`<div class=qrbig>${qrSvg(p.codigo)}<b>${esc(p.codigo)}</b><span>${esc(p.nombre)}</span></div>`);onClose=()=>showQR(p)}}
+function envioMasivo(){const l=INS.filter(p=>!p.enviado&&(digits(p.celular)||p.correo)).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre))),sin=INS.filter(p=>!digits(p.celular)&&!p.correo).length;
+  modal(`<h2>Enviar códigos pendientes</h2><p>${l.length?`${l.length===1?'1 persona aún no ha':l.length+' personas aún no han'} recibido su código. Toca un botón por persona: se abre el mensaje listo y queda marcada como enviada.`:'Todas las personas con celular o correo ya recibieron su código.'}${sin?` ${sin===1?'1 persona no tiene':sin+' personas no tienen'} celular ni correo.`:''}</p>
+  <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow"><div><b>${esc(p.nombre)}</b><small>${esc(p.celular||'')}${p.correo?' · '+esc(p.correo):''}</small></div>${envioHTML(p,true)}</div>`).join('')}</div>`)}
+async function qrPng(p,conImg){if(typeof qrcode!=='function')return;const{n,d}=qrM(p.codigo),s=12,W=Math.max(560,(n+8)*s),c=document.createElement('canvas');const bi=conImg?await evImg(ev()):null,bh=bi?Math.min(Math.round(W*bi.naturalHeight/bi.naturalWidth),Math.round(W*1.25)):0;c.width=W;c.height=W+310+bh;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);if(bi){const sh=bh*bi.naturalWidth/W;g.drawImage(bi,0,(bi.naturalHeight-sh)/2,bi.naturalWidth,sh,0,0,W,bh);g.translate(0,bh)}const lg=LOGO;if(lg&&lg.complete&&lg.naturalWidth){const lh=80,lw=lg.naturalWidth*lh/lg.naturalHeight;g.drawImage(lg,(W-lw)/2,26,lw,lh)}g.fillStyle='#9fbb33';g.fillRect(0,0,W,10);g.translate(0,120);
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);const o=(W-n*s)/2;g.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(d(r,k))g.fillRect(o+k*s,o+r*s,s,s);
+  g.textAlign='center';g.fillStyle='#044593';g.font='700 46px Ubuntu,sans-serif';g.fillText(p.codigo,W/2,W+40);
+  g.font='700 28px Ubuntu,sans-serif';g.fillText(p.nombre.slice(0,40),W/2,W+90);g.font='22px Ubuntu,sans-serif';g.fillStyle='#536b85';g.fillText((ev().nombre+' · '+fechaTxt(ev().fecha)).slice(0,52),W/2,W+130);
+  try{c.toBlob(async bl=>{try{await DL.save({filename:'QR '+p.nombre.slice(0,40)+' '+p.codigo+'.png',data:bl})}catch(e){if(e?.code!=='declined')toast('No se pudo descargar el QR.')}},'image/png')}catch{if(bi)return qrPng(p,false);toast('No se pudo crear la imagen del QR.')}}
+
+/* ---------- PAGOS ---------- */
+$('#cpMed').onclick=async()=>{try{await navigator.clipboard.writeText(PAGO_INFO);toast('Medios de pago copiados.')}catch{toast('No se pudo copiar.')}};
+let pF='pend';
+$('#pSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;pF=b.dataset.f;$$('#pSeg button').forEach(i=>i.classList.toggle('on',i===b));rPagos()};$('#qPag').oninput=()=>rPagos();
+function rPagos(){const e=ev();if(!e)return;$('#medL').innerHTML=medHTML();const conPago=INS.filter(p=>total(e,nA(p),p.asociado)>0);
+  const ver=conPago.filter(p=>p.pago?.estado==='verificado'),pen=conPago.filter(p=>!pagoOk(p)),cor=conPago.filter(p=>p.pago?.estado==='cortesia');
+  const sum=l=>l.reduce((s,p)=>s+(Number(p.pago?.valor)||total(e,nA(p),p.asociado)),0);
+  $('#pKpi').innerHTML=`<div class=kpi><span>Recaudo verificado</span><b>${money(sum(ver))}</b><small>${ver.length} pagos</small></div><div class=kpi><span>Por verificar</span><b>${pen.length}</b><small>${money(pen.reduce((s,p)=>s+total(e,nA(p),p.asociado),0))} esperados</small></div><div class=kpi><span>Cortesías</span><b>${cor.length}</b><small>sin pago</small></div>`;
+  if(!conPago.length&&total(e,0)<=0&&!(Number(e.valorAcomp)>0)){$('#pTb').innerHTML='<tr><td colspan=8 class=muted>Este evento es gratuito: no hay pagos que verificar.</td></tr>';return}
+  const q=norm($('#qPag').value);let l=pF==='pend'?pen:pF==='ver'?[...ver,...cor]:conPago;
+  if(q)l=l.filter(p=>norm(p.nombre).includes(q)||norm(p.documento).includes(q)||norm(p.pago?.ref).includes(q));
+  $('#pTb').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b>${nA(p)?' <span class=muted>+'+nA(p)+'</span>':''}</td><td>${esc(p.documento)}</td><td>${esc(p.pago?.medio||'—')}</td><td>${esc(p.pago?.ref||'—')}</td><td>${compLink(p)}</td><td class=n>${money(p.pago?.valor||total(e,nA(p),p.asociado))}</td><td>${pagoTag(p)}</td><td>${pagoOk(p)?`<button class="btn sm ghost" data-un="${esc(p.id)}" type=button>Volver a pendiente</button>`:`<div class=ct><button class="btn sm ok" data-pv="${esc(p.id)}" type=button>Verificar</button>${contactHTML(p)}</div>`}</td></tr>`).join(''):`<tr><td colspan=8 class=muted>${pF==='pend'?'No hay pagos por verificar.':'Nada para mostrar.'}</td></tr>`}
+$('#pTb').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b)return;const p=INS.find(i=>i.id===(b.dataset.pv||b.dataset.un));if(!p)return;
+  if(b.dataset.pv)pagoForm(p,false);
+  if(b.dataset.un&&await ask(`¿Volver a dejar pendiente el pago de ${p.nombre}?`)){const pago={estado:'pendiente'};local(p.id,{pago});put('update','inscritos/'+p.id,{pago})}});
+function pagoForm(p,entrar){const e=ev(),t=total(e,nA(p),p.asociado),pg=p.pago||{};
+  const b=modal(`<h2>${entrar?'Registrar pago y dar ingreso':'Verificar pago'}</h2><p><b>${esc(p.nombre)}</b> · Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</p>
+  <form id=fPg style="display:grid;gap:12px" novalidate><div class=g2><label>Medio de pago<select name=medio>${MEDIOS.map(m=>`<option ${(pg.medio||'PSE')===m?'selected':''}>${m}</option>`).join('')}</select></label><label>Valor recibido<input type=number name=valor value="${esc(pg.valor||t)}" inputmode=numeric></label></div>
+  <label>Referencia, N.º de recibo o comprobante<input name=ref value="${esc(pg.ref)}"></label>
+  ${AS?`<label>Foto o PDF del comprobante${pg.comp?' (ya tiene uno: '+compLink(p)+')':''}<input type=file name=comp accept="image/*,application/pdf"></label>`:pg.comp?'<p>Comprobante: '+compLink(p)+'</p>':''}
+  <div class=row><button class="btn ok">${entrar?'Pago recibido: dar ingreso':'Marcar como verificado'}</button></div></form>`);
+  b.querySelector('[name=ref]').focus();
+  b.querySelector('#fPg').onsubmit=x=>{x.preventDefault();const f=x.target,m=f.elements.medio.value;
+    const pago={estado:m.startsWith('Cortesía')?'cortesia':'verificado',medio:m,ref:f.elements.ref.value.trim(),valor:Number(f.elements.valor.value)||0,por:me,fechaVer:new Date().toISOString()};if(pg.comp)pago.comp=pg.comp;const cf=f.elements.comp?.files?.[0];
+    closeM();if(cf)subirComp(p.id,cf);if(entrar)darIngreso(INS.find(i=>i.id===p.id),{pago});else{local(p.id,{pago});put('update','inscritos/'+p.id,{pago});toast('Pago verificado.')}}}
+
+/* ---------- PUERTA ---------- */
+$('#punto').value=LS.get('punto','Puerta 1');$('#punto').onchange=x=>LS.set('punto',x.target.value.trim()||'Puerta 1');
+
+let modo=LS.get('modo',matchMedia('(pointer:coarse)').matches?'camara':'lector'),idle;
+const AYUDA={lector:'Apunta el lector al QR: entra solo y el ingreso queda registrado. No hay que tocar nada.',camara:'Toca el botón, apunta al QR de la persona y toma la foto: se registra sola.',manual:'Escribe la cédula, el código de 6 letras o parte del nombre y presiona Buscar.'};
+function setModo(m){modo=m;LS.set('modo',m);$$('#modoSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#modoAyuda').textContent=AYUDA[m];
+  $('#camBtn').hidden=m!=='camara';$('#lectorEstado').hidden=m!=='lector';$('#numKb').hidden=m==='lector';
+  const sc=$('#scan');sc.inputMode=m==='lector'?'none':m==='manual'?'numeric':'text';$('#numKb').textContent=sc.inputMode==='numeric'?'Teclado normal':'Teclado numérico';
+  sc.placeholder=m==='lector'?'Esperando el lector de QR…':'Documento, código o nombre';lect();if(m!=='camara')sc.focus({preventScroll:true})}
+$('#modoSeg').onclick=x=>{const b=x.target.closest('button');if(b)setModo(b.dataset.m)};
+let acc=LS.get('acc','ingreso');const kitOn=()=>acc==='kit'&&!!ev()?.kitNombre;
+$('#accSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;acc=b.dataset.a;LS.set('acc',acc);last=null;rPuerta();if(modo!=='camara')$('#scan').focus()};
+const kitsDe=p=>1+(ev()?.kitAcomp?(p.ingreso?.acompIn??nA(p)):0);
+function accion(p){if(!p)return;if(kitOn())return entregar(p);checkin(p)}
+function entregar(p,forzar){if(p.kit)return show({t:'kya',id:p.id});if(!p.ingreso&&!forzar)return show({t:'kno',id:p.id});
+  const k={n:kitsDe(p),hora:new Date().toISOString(),por:me,punto:$('#punto').value.trim()||'Puerta 1'};local(p.id,{kit:k});put('update','inscritos/'+p.id,{kit:k});show({t:'kok',id:p.id})}
+function lect(){const e=$('#lectorEstado'),on=document.activeElement===$('#scan');e.className='lect '+(on?'on':'off');e.textContent=on?'Listo para escanear':'Lector en pausa: toca aquí para activarlo'}
+$('#lectorEstado').onclick=()=>$('#scan').focus();
+function keepFocus(){if(view!=='puerta'||modo!=='lector'||!$('#modal').hidden)return;const a=document.activeElement;if(a&&a!==$('#scan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;if(a&&a.closest&&a.closest('details'))return;$('#scan').focus({preventScroll:true});lect()}
+$('#scan').addEventListener('focus',lect);$('#scan').addEventListener('blur',()=>{lect();setTimeout(keepFocus,300)});
+document.addEventListener('click',()=>setTimeout(keepFocus,60));
+$('#scan').addEventListener('input',()=>{clearTimeout(idle);if(modo!=='lector')return;idle=setTimeout(()=>{if($('#scan').value.trim())$('#fScan').requestSubmit()},220)});
+$('#numKb').onclick=x=>{const sc=$('#scan'),num=sc.inputMode!=='numeric';sc.inputMode=num?'numeric':'text';x.target.textContent=num?'Teclado normal':'Teclado numérico';sc.blur();sc.focus()};
+$('#fsBtn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Este navegador no permite pantalla completa aquí.')}};
+$('#fScan').onsubmit=x=>{x.preventDefault();clearTimeout(idle);const q=$('#scan').value;$('#scan').value='';buscar(q);if(modo!=='camara')$('#scan').focus()};
+function buscar(q){q=String(q||'').trim();if(!q)return;if(!insOk&&!INS.length){toast('La lista aún está cargando.');return}
+  const up=q.toUpperCase().replace(/[^A-Z0-9]/g,'');let p=INS.find(x=>x.codigo===up);
+  if(!p&&/^[\d.\s-]+$/.test(q)){const d=digits(q);p=INS.find(x=>digits(x.documento)===d);
+    if(!p){const h=INS.find(x=>(x.acomp||[]).some(a=>digits(a.documento)===d));
+      if(!kitOn()&&h&&h.ingreso&&(h.ingreso.acompIn??nA(h))<nA(h)){const patch={ingreso:{acompIn:(h.ingreso.acompIn??nA(h))+1}};local(h.id,patch);put('update','inscritos/'+h.id,patch);return show({t:'ok',id:h.id})}
+      p=h}
+    if(!p)return show({t:'no',q,doc:d})}
+  if(!p){const n=norm(q),m=INS.filter(x=>norm(x.nombre).includes(n)||(x.acomp||[]).some(a=>norm(a.nombre).includes(n)));
+    if(m.length===1)p=m[0];else if(m.length>1)return show({t:'lista',ids:m.slice(0,10).map(x=>x.id),q,more:m.length-10});else return show({t:'no',q,nombre:/\d/.test(q)?'':q,doc:/^\d+$/.test(up)?up:''})}
+  accion(p)}
+function checkin(p){if(!p)return;if(p.ingreso)return show({t:'ya',id:p.id});if(!pagoOk(p))return show({t:'pend',id:p.id});darIngreso(p)}
+function darIngreso(p,extra){const ing={hora:new Date().toISOString(),por:me,acompIn:nA(p),punto:$('#punto').value.trim()||'Puerta 1'};const patch={ingreso:ing,...(extra||{})};local(p.id,patch);put('update','inscritos/'+p.id,patch);show({t:'ok',id:p.id})}
+function show(r){last={...r,n:Date.now()};beep(r.t==='ok'||r.t==='kok'?'ok':r.t==='pend'||r.t==='lista'||r.t==='kno'?'warn':'bad');rRes(true)}
+function rRes(nuevo){const el=$('#res');const r=last;
+  if(!r){el.innerHTML=`<div class="card c-idle">${kitOn()?'<p class=dt>Modo entrega de '+esc(ev().kitNombre)+': cada escaneo entrega y queda registrado.</p>':'<p class=dt>Listo para escanear.</p>'}<p>Entra por el QR, el documento (también el de un acompañante), el código de 6 letras o parte del nombre.</p></div>`;return}
+  const p=r.id&&INS.find(x=>x.id===r.id),e=ev(),cls=nuevo?' new':'';
+  if(r.id&&!p){el.innerHTML='';return}
+  if(r.t==='ok'){const ai=p.ingreso?.acompIn??nA(p);
+    el.innerHTML=`<div class="card c-ok${cls}"><div class=st>Puede ingresar</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>${nA(p)?`Entra con <b>${ai}</b> de ${nA(p)} acompañante${nA(p)>1?'s':''}${(p.acomp||[]).some(a=>a.nombre)?': '+esc(p.acomp.map(a=>a.nombre).filter(Boolean).join(', ')):''}`:'Sin acompañantes'} · ${pagoTag(p)}${p.asociado?' · Asociado':''}</div>
+    <div class=row>${nA(p)?`<div class=step><button class=btn data-ai=-1 type=button aria-label="Uno menos">−</button><output>${ai}</output><button class=btn data-ai=1 type=button aria-label="Uno más">+</button></div>`:''}<button class="btn ghost" data-undo type=button>Deshacer ingreso</button></div>
+    <small class=muted>Registrado ${esc(hora(p.ingreso?.hora))} en ${esc(p.ingreso?.punto||'')}</small></div>`}
+  else if(r.t==='ya'){el.innerHTML=`<div class="card c-bad${cls}"><div class=st>Ya ingresó</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>Entró a las <b>${esc(hora(p.ingreso.hora))}</b> por ${esc(p.ingreso.punto||'—')}${p.ingreso.por?', registrado por <span data-uid="'+esc(p.ingreso.por)+'">otra persona del equipo</span>':''}${nA(p)?' · con '+esc(p.ingreso.acompIn??nA(p))+' acompañante'+((p.ingreso.acompIn??nA(p))===1?'':'s'):''}.</div>
+    <p>Este código o documento ya se usó. Verifica la identidad antes de dejar pasar.</p><div class=row>${contactHTML(p)}<button class="btn ghost" data-undo type=button>Anular el ingreso anterior</button></div></div>`}
+  else if(r.t==='pend'){const t=total(e,nA(p),p.asociado);el.innerHTML=`<div class="card c-warn${cls}"><div class=st>Pago pendiente</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>Debe <b>${money(t)}</b>${nA(p)?' (incluye '+nA(p)+' acompañante'+(nA(p)>1?'s':'')+')':''}${p.pago?.medio?' · dijo que pagó por '+esc(p.pago.medio)+(p.pago.comp?' ('+compLink(p)+')':'')+(p.pago.ref?' ref. '+esc(p.pago.ref):''):''}.</div>
+    <p>Pásalo a la fila de novedades o registra el pago aquí mismo (ventanilla, PSE, Davivienda, Banco de Bogotá o Susuerte).</p><div class=row>${contactHTML(p)}<button class="btn ok" data-pay type=button>Registrar pago y dar ingreso</button></div></div>`}
+  else if(r.t==='kok'){const n=p.kit?.n||1;el.innerHTML=`<div class="card c-ok${cls}"><div class=st>${esc(e.kitNombre||'Kit')}: entregar ${n}</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>${n>1?'Titular y '+(n-1)+' acompañante'+(n>2?'s':''):'Solo el titular'}${p.ingreso?'':' · no tenía ingreso registrado'}</div>
+    <div class=row><button class="btn ghost" data-kundo type=button>Deshacer entrega</button></div><small class=muted>Entregado ${esc(hora(p.kit?.hora))} en ${esc(p.kit?.punto||'')}</small></div>`}
+  else if(r.t==='kya'){if(!p.kit){el.innerHTML='';return}el.innerHTML=`<div class="card c-bad${cls}"><div class=st>Ya recibió ${esc(e.kitNombre||'kit')}</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>Recibió <b>${esc(p.kit.n)}</b> a las <b>${esc(hora(p.kit.hora))}</b> en ${esc(p.kit.punto||'—')}${p.kit.por?', por <span data-uid="'+esc(p.kit.por)+'">otra persona del equipo</span>':''}.</div>
+    <p>No entregues otra vez. Si fue un error, anula la entrega anterior.</p><div class=row><button class="btn ghost" data-kundo type=button>Anular la entrega anterior</button></div></div>`}
+  else if(r.t==='kno'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No ha registrado ingreso</div><div class=nm>${esc(p.nombre)}</div>
+    <p>Está inscrito, pero no aparece que haya entrado al evento.</p><div class=row><button class="btn pri" data-kin type=button>Registrar ingreso y entregar</button><button class=btn data-kforce type=button>Entregar de todas formas</button></div></div>`}
+  else if(r.t==='nolee'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No se leyó el QR</div><p class=dt>Vuelve a tomar la foto: que el QR se vea completo y ocupe buena parte de la foto, enfocado y sin reflejos. Si el QR está en una pantalla, inclina un poco el celular para quitar el reflejo. También puedes escribir su documento.</p></div>`}
+  else if(r.t==='no'){el.innerHTML=`<div class="card c-bad${cls}"><div class=st>No está inscrito</div><div class=nm>“${esc(r.q)}”</div>
+    <p>No aparece en este evento (${esc(e.nombre)}). Revisa que sea el evento correcto o inscríbelo aquí.</p><div class=row><button class="btn pri" data-new type=button>Inscribir en la puerta</button></div></div>`}
+  else if(r.t==='lista'){const l=r.ids.map(i=>INS.find(x=>x.id===i)).filter(Boolean);el.innerHTML=`<div class="card c-list${cls}"><div class=dt>${l.length+Math.max(0,r.more)} personas coinciden con “${esc(r.q)}”. Elige:</div>
+    <div class=pick>${l.map(x=>`<button class=btn data-pk="${esc(x.id)}" type=button><span><b>${esc(x.nombre)}</b> · Doc. ${esc(x.documento)}${nA(x)?' · +'+nA(x):''}${x.ingreso?' · ya ingresó':''}</span></button>`).join('')}</div>${r.more>0?'<small class=muted>Escribe más letras para ver los demás.</small>':''}</div>`}
+  fillNames()}
+$('#res').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b||!last)return;const p=INS.find(i=>i.id===last.id);
+  if(b.dataset.pk)return accion(INS.find(i=>i.id===b.dataset.pk));
+  if(b.dataset.ai&&p?.ingreso){const v=Math.max(0,Math.min(nA(p),(p.ingreso.acompIn??nA(p))+Number(b.dataset.ai)));const patch={ingreso:{acompIn:v}};local(p.id,patch);put('update','inscritos/'+p.id,patch);return}
+  if(b.dataset.undo!==undefined&&p&&await ask(`¿Anular el ingreso de ${p.nombre}? Quedará como que no ha entrado.`,'Anular')){local(p.id,{ingreso:null});put('update','inscritos/'+p.id,{ingreso:null});last=null;rRes();toast('Ingreso anulado.')}
+  if(b.dataset.kundo!==undefined&&p&&await ask(`¿Anular la entrega a ${p.nombre}? Quedará como que no ha recibido.`,'Anular')){local(p.id,{kit:null});put('update','inscritos/'+p.id,{kit:null});last=null;rRes();toast('Entrega anulada.');return}
+  if(b.dataset.kforce!==undefined&&p)return entregar(p,true);
+  if(b.dataset.kin!==undefined&&p){checkin(p);const q=INS.find(i=>i.id===p.id);if(q?.ingreso)entregar(q);return}
+  if(b.dataset.pay!==undefined&&p)pagoForm(p,true);
+  if(b.dataset.new!==undefined){fromDoor={doc:last.doc||'',nombre:last.nombre||''};editId=null;$('#fIns').innerHTML='';location.hash='inscribir'}});
+$('#qrPhoto').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f)return;
+  const st=$('#camBtn');st.classList.add('busy');
+  try{const txt=await leerQR(f);if(txt)buscar(txt);else{beep('bad');show({t:'nolee'})}}catch{toast('No se pudo leer la foto. Escribe el documento.')}
+  st.classList.remove('busy')};
+/* Lee el QR de una foto: primero con el lector del propio celular (BarcodeDetector), luego con jsQR
+   en varias zonas y tamaños, y con el contraste reforzado (ayuda con fotos de pantallas y reflejos). */
+async function leerQR(f){const bm=await createImageBitmap(f);
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);if(r&&r[0]&&r[0].rawValue)return r[0].rawValue}catch{}}
+  if(typeof jsQR!=='function')return null;
+  const W=bm.width,H=bm.height,zonas=[[0,0,W,H],[W*.15,H*.15,W*.7,H*.7],[W*.27,H*.27,W*.46,H*.46]];
+  for(const[sx,sy,sw,sh]of zonas)for(const mx of [800,500,1200,350]){
+    const k=Math.min(1,mx/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));
+    const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(bm,sx,sy,sw,sh,0,0,c.width,c.height);
+    const im=g.getImageData(0,0,c.width,c.height);let r=jsQR(im.data,c.width,c.height,{inversionAttempts:'attemptBoth'});if(r&&r.data)return r.data;
+    contraste(im.data);r=jsQR(im.data,c.width,c.height,{inversionAttempts:'dontInvert'});if(r&&r.data)return r.data;
+    if(k===1)break}
+  return null}
+function contraste(d){const h=new Uint32Array(256),n=d.length/4,L=new Uint8Array(n);
+  for(let i=0,j=0;j<n;i+=4,j++){const v=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;L[j]=v;h[v]++}
+  let lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=h[lo];if(acc>n*.04)break}acc=0;for(;hi>0;hi--){acc+=h[hi];if(acc>n*.04)break}
+  const span=Math.max(1,hi-lo);for(let i=0,j=0;j<n;i+=4,j++){const v=Math.max(0,Math.min(255,(L[j]-lo)*255/span));d[i]=d[i+1]=d[i+2]=v}}
+function rPuerta(){const e=ev();if(!e)return;$('#accSeg').hidden=!e.kitNombre;if(e.kitNombre){$('#accKit').textContent='Entregar '+e.kitNombre;$$('#accSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===(kitOn()?'kit':'ingreso')))}const inn=INS.filter(p=>p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
+  $('#doorCount').innerHTML=`<b>${pin}</b> de ${per} personas adentro <span class=muted>· ${inn.length} de ${INS.length} inscritos${e.kitNombre?' · '+esc(e.kitNombre)+' entregados: '+INS.reduce((s,p)=>s+(p.kit?.n||0),0):''}</span>`;
+  const u=[...inn].sort((a,b)=>b.ingreso.hora.localeCompare(a.ingreso.hora)).slice(0,8);
+  $('#ult').innerHTML=u.length?u.map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>${nA(p)?'+'+esc(p.ingreso.acompIn??nA(p))+' acomp. · ':''}${esc(p.ingreso.punto||'')}</small></div><span class=muted>${esc(hora(p.ingreso.hora))}</span></div>`).join(''):'<p class=muted>Aún no ha entrado nadie.</p>';
+  rRes()}
+
+/* ---------- ASISTENCIA ---------- */
+let aF='si';
+$('#aSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;aF=b.dataset.f;$$('#aSeg button').forEach(i=>i.classList.toggle('on',i===b));rAsis()};$('#qAs').oninput=()=>rAsis();
+function bars(el,rows){const mx=Math.max(1,...rows.map(r=>r[1]));el.innerHTML=rows.length?rows.map(([l,v])=>`<div class=bar><span>${esc(l)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${v}</span></div>`).join(''):'<p class=muted>Aún no hay ingresos.</p>'}
+function rAsis(){const e=ev();if(!e)return;$('#aTit').textContent='Asistencia';$('#aSub').textContent=e.nombre+' · '+fechaTxt(e.fecha);
+  const inn=INS.filter(p=>p.ingreso),no=INS.filter(p=>!p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
+  const pct=INS.length?Math.round(inn.length/INS.length*100):0,pta=INS.filter(p=>p.origen==='puerta').length;
+  $('#aKpi').innerHTML=`<div class=kpi><span>Inscritos</span><b>${INS.length}</b><small>${per} personas con acompañantes</small></div><div class=kpi><span>Asistieron</span><b>${inn.length}</b><small>${pct}% de los inscritos · ${pin} personas en total</small></div><div class=kpi><span>No asistieron</span><b>${no.length}</b><small>${100-pct||0}% de los inscritos</small></div><div class=kpi><span>Inscritos en la puerta</span><b>${pta}</b><small>no estaban en la lista</small></div>${e.kitNombre?`<div class=kpi><span>${esc(e.kitNombre)}: entregados</span><b>${INS.reduce((s,p)=>s+(p.kit?.n||0),0)}</b><small>a ${INS.filter(p=>p.kit).length} inscritos</small></div>`:''}`;
+  const slots={};for(const p of inn){const d=new Date(p.ingreso.hora);d.setMinutes(Math.floor(d.getMinutes()/15)*15,0,0);const k=d.getTime();slots[k]=(slots[k]||0)+1+(p.ingreso.acompIn??nA(p))}
+  bars($('#aBars'),Object.keys(slots).map(Number).sort((a,b)=>a-b).map(k=>[new Date(k).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}),slots[k]]));
+  const pts={};for(const p of inn){const k=p.ingreso.punto||'—';pts[k]=(pts[k]||0)+1+(p.ingreso.acompIn??nA(p))}bars($('#aPts'),Object.entries(pts).sort((a,b)=>b[1]-a[1]));
+  const q=norm($('#qAs').value);let l=aF==='si'?inn:aF==='no'?no:INS;if(q)l=l.filter(p=>norm(p.nombre).includes(q)||norm(p.documento).includes(q));
+  l=[...l].sort((a,b)=>aF==='si'?(b.ingreso?.hora||'').localeCompare(a.ingreso?.hora||''):norm(a.nombre).localeCompare(norm(b.nombre)));
+  $('#aTb').innerHTML=l.length?l.slice(0,400).map(p=>`<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.documento)}</td><td>${esc(p.celular)}</td><td class=n>${p.ingreso?esc(p.ingreso.acompIn??nA(p))+' de '+nA(p):nA(p)}</td><td>${pagoTag(p)}</td><td>${p.ingreso?esc(hora(p.ingreso.hora))+' · '+esc(p.ingreso.punto||''):'<span class="tag bad">No asistió</span>'}</td><td>${contactHTML(p)}</td></tr>`).join(''):'<tr><td colspan=7 class=muted>Nada para mostrar.</td></tr>'}
+$('#v-asistencia').addEventListener('click',x=>{const b=x.target.closest('[data-x]');if(!b)return;const e=ev(),k=b.dataset.x;
+  const l=k==='si'?INS.filter(p=>p.ingreso):k==='no'?INS.filter(p=>!p.ingreso):INS;
+  exportar(`${e.nombre} ${e.fecha} - ${k==='si'?'asistentes':k==='no'?'no asistentes':'completo'}`,'Asistencia',filas(e,l),k==='todo'?[['Resumen',resumen(e)]]:null)});
+function resumen(e){const inn=INS.filter(p=>p.ingreso),cp=INS.filter(p=>total(e,nA(p),p.asociado)>0),ver=cp.filter(p=>p.pago?.estado==='verificado'),pen=cp.filter(p=>!pagoOk(p)),pts={};
+  for(const p of inn){const k=p.ingreso.punto||'—';pts[k]=(pts[k]||0)+1+(p.ingreso.acompIn??nA(p))}
+  return[['Evento',e.nombre],['Fecha',fechaTxt(e.fecha)+(e.hora?' '+e.hora:'')],['Lugar',e.lugar||''],['Valor por persona',e.valor||0],['Valor por acompañante',e.valorAcomp||0],['Cupo',e.cupo||'Sin límite'],[],
+    ['Inscritos (titulares)',INS.length],['Personas con acompañantes',INS.reduce((s,p)=>s+1+nA(p),0)],['Asistieron (titulares)',inn.length],['Personas que entraron',inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0)],
+    ['No asistieron',INS.length-inn.length],['% de asistencia',INS.length?Math.round(inn.length/INS.length*100)+'%':'0%'],['Inscritos en la puerta',INS.filter(p=>p.origen==='puerta').length],[],
+    ['Pagos verificados',ver.length],['Recaudo verificado',ver.reduce((s,p)=>s+(Number(p.pago?.valor)||0),0)],['Pagos pendientes',pen.length],['Valor pendiente',pen.reduce((s,p)=>s+total(e,nA(p),p.asociado),0)],['Cortesías',cp.filter(p=>p.pago?.estado==='cortesia').length],[],
+    ...(e.kitNombre?[[e.kitNombre+': entregados',INS.reduce((s,p)=>s+(p.kit?.n||0),0)],[]]:[]),['Asociados inscritos',INS.filter(p=>p.asociado).length],[],['Ingresos por punto',''],...Object.entries(pts),[],['Generado',new Date().toLocaleString('es-CO')]]}
+const PLAB={no_aplica:'Gratis',pendiente:'Pendiente',verificado:'Verificado',cortesia:'Cortesía'};
+function filas(e,l){const C=e.campos||[];return[['Código','Nombre','Documento','Celular','Correo',...C.map(c=>c.label),'Acompañantes inscritos','Nombres de acompañantes','Documentos de acompañantes','Total a pagar','Estado del pago','Medio de pago','Referencia','Valor pagado','Asistió','Hora de ingreso','Acompañantes que ingresaron','Punto de ingreso','Cómo se inscribió','Fecha de inscripción','Asociado','Autorización de datos',...(e.kitNombre?[e.kitNombre+': cantidad entregada','Hora de entrega']:[])],
+  ...l.map(p=>[p.codigo,p.nombre,p.documento,p.celular,p.correo,...C.map(c=>p.extra?.[c.id]||''),nA(p),(p.acomp||[]).map(a=>a.nombre).join(', '),(p.acomp||[]).map(a=>a.documento).join(', '),total(e,nA(p),p.asociado),PLAB[p.pago?.estado]||'Pendiente',p.pago?.medio||'',p.pago?.ref||'',p.pago?.estado==='verificado'?(p.pago.valor||0):0,p.ingreso?'Sí':'No',p.ingreso?new Date(p.ingreso.hora).toLocaleString('es-CO'):'',p.ingreso?(p.ingreso.acompIn??nA(p)):'',p.ingreso?.punto||'',p.origen==='puerta'?'En la puerta':p.origen==='importado'?'Importado':'Inscripción',p.creado?new Date(p.creado).toLocaleString('es-CO'):'',p.asociado?'Sí':'No',p.autoriza?(p.autoriza.via==='importado'?'Externa (importado) ':'Sí, ')+new Date(p.autoriza.fecha).toLocaleDateString('es-CO'):'No',...(e.kitNombre?[p.kit?p.kit.n:0,p.kit?new Date(p.kit.hora).toLocaleString('es-CO'):'']:[])])]}
+
+/* ---------- comprobantes ---------- */
+const compLink=p=>p.pago?.comp&&/^[A-Za-z0-9_-]{8,64}$/.test(p.pago.comp)?`<a href="/_blob/${p.pago.comp}" target=_blank rel=noopener>Ver comprobante</a>`:'—';
+async function achicar(f,mx=1800){if(!/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)||f.size<700000)return f;
+  try{const bm=await createImageBitmap(f),k=Math.min(1,mx/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.82))}catch{return f}}
+async function subirComp(id,f){if(!AS){toast('Tu acceso no permite subir archivos.');return}
+  toast('Subiendo comprobante…');
+  try{const b=await achicar(f);const r=await AS.upload(b,{type:b.type||f.type||'image/jpeg'});const patch={pago:{comp:r.id}};local(id,patch);await put('update','inscritos/'+id,patch);toast('Comprobante guardado.')}
+  catch(e){toast(e?.code==='too_large'?'El archivo es muy pesado (máximo 20 MB).':e?.code==='unsupported_type'?'Sube una foto o un PDF.':'No se pudo subir el comprobante.')}}
+
+/* ---------- recordatorio de pagos ---------- */
+function msgPago(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Te recordamos que tu pago de ${money(total(e,nA(p),p.asociado))} para ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}) está pendiente.\n\n${PAGO_INFO}\n\nCuando pagues, responde este mensaje con el comprobante para dejarlo verificado y entrar por la fila rápida. Tu código de ingreso es ${p.codigo}.\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msgPagoCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu pago de ${money(total(e,nA(p),p.asociado))} para ${e.nombre} esta pendiente. Paga por PSE: ${PSE_URL} o en ventanilla, Davivienda 086000688944, Banco de Bogota 281-03936-2 o Susuerte. Envia el comprobante.`}
+function recordarMasivo(){const e=ev();if(!e)return;const l=INS.filter(p=>!pagoOk(p)&&(digits(p.celular)||p.correo)).sort((a,b)=>(a.recordado?1:0)-(b.recordado?1:0)||norm(a.nombre).localeCompare(norm(b.nombre)));
+  modal(`<h2>Recordar pagos pendientes</h2><p>${l.length?`${l.length===1?'1 persona tiene':l.length+' personas tienen'} el pago pendiente. Toca un botón por persona: se abre el recordatorio con los medios de pago y queda marcado.`:'No hay pagos pendientes con celular o correo.'}</p>
+  <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow${p.recordado?' hecho':''}"><div><b>${esc(p.nombre)}</b><small>${money(total(e,nA(p),p.asociado))}${p.celular?' · '+esc(p.celular):''}${p.recordado?' · recordado '+esc(new Date(p.recordado.fecha).toLocaleDateString('es-CO')):''}</small></div>${envioHTML(p,true,'pago')}</div>`).join('')}</div>`)}
+$('#recBtn').onclick=recordarMasivo;
+
+/* ---------- autocompletar desde la base de personas ---------- */
+let acT,acUlt='';
+$('#fIns').addEventListener('input',x=>{if(x.target.name!=='documento'||$('#fIns').dataset.id)return;clearTimeout(acT);acT=setTimeout(()=>autollenar(x.target.value),500)});
+async function autollenar(raw){const d=digits(raw),f=$('#fIns');if(!db||d.length<5||d===acUlt)return;acUlt=d;
+  try{let s=await db.collection('inscritos').where('docN','==',d).limit(20).get();if(s.empty)s=await db.collection('inscritos').where('documento','==',raw.trim()).limit(20).get();
+    const l=s.docs.map(x=>x.data()).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));if(!l.length||digits(f.elements.documento.value)!==d)return;const q=l[0];
+    let n=0;for(const k of ['nombre','celular','correo'])if(q[k]&&!f.elements[k].value.trim()){f.elements[k].value=q[k];n++}
+    if(n){const evq=EV.find(e=>e.id===q.eventoId);toast(`Ya estaba en la base: completé sus datos${evq?' desde “'+evq.nombre+'”':''}. Revísalos.`)}}catch{}}
+
+/* ---------- copia de seguridad ---------- */
+$('#bkBtn').onclick=()=>{const b=modal(`<h2>Copia de seguridad</h2><p>Descarga un archivo con todos los eventos, inscritos, pagos e ingresos. Guárdalo en tu computador o en Drive de vez en cuando.</p>
+  <div class=row><button class="btn pri" id=bkDl type=button ${DL?'':'disabled'}>Descargar copia</button><label class=btn for=bkFile>Restaurar desde una copia</label></div>
+  <p class=muted style="font-size:14px">Restaurar solo agrega lo que falte: no borra ni cambia lo que ya está en la app.</p>`);
+  b.querySelector('#bkDl').onclick=async()=>{try{const s=await db.collection('inscritos').get();const data={app:'Ingreso a eventos Coocalpro',fecha:new Date().toISOString(),eventos:EV,inscritos:s.docs.map(d=>({id:d.id,...d.data()}))};
+    await DL.save({filename:'Copia ingreso eventos '+new Date().toLocaleDateString('es-CO').replace(/\//g,'-')+'.json',data:JSON.stringify(data)});toast('Copia descargada.')}catch(e){if(e?.code!=='declined')toast('No se pudo descargar la copia.')}}};
+$('#bkFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let d;try{d=JSON.parse(await f.text())}catch{toast('Ese archivo no es una copia válida.');return}
+  if(!Array.isArray(d?.eventos)||!Array.isArray(d?.inscritos)){toast('Ese archivo no es una copia de esta app.');return}
+  let ya;try{ya=new Set((await db.collection('inscritos').get()).docs.map(x=>x.id))}catch{toast('No hay conexión.');return}
+  const evIds=new Set(EV.map(e=>e.id)),okId=i=>typeof i==='string'&&/^[A-Za-z0-9_.~:@+-]{1,150}$/.test(i);
+  const ne=d.eventos.filter(e=>okId(e.id)&&!evIds.has(e.id)),ni=d.inscritos.filter(i=>okId(i.id)&&!ya.has(i.id));
+  if(!ne.length&&!ni.length){toast('La app ya tiene todo lo que trae esa copia.');return}
+  if(!await ask(`La copia trae ${ne.length} evento${ne.length===1?'':'s'} y ${ni.length} inscrito${ni.length===1?'':'s'} que no están en la app. ¿Agregarlos?`,'Agregar'))return;
+  let n=0;for(const it of [...ne.map(e=>['eventos',e]),...ni.map(i=>['inscritos',i])]){const{id,...data}=it[1];if(!await put('set',it[0]+'/'+id,data))break;n++;if(n%10===0)toast(`Restaurando… ${n} de ${ne.length+ni.length}`);await new Promise(r=>setTimeout(r,120))}
+  toast(`Listo: se agregaron ${n} registros.`)};
+
+/* ---------- instalar como aplicación ---------- */
+async function setupDesktop(){const b=$('#instBtn');try{const st=await DK?.install?.state?.();
+  if(st==='available'){b.hidden=false;b.textContent='Instalar en este computador';b.onclick=async()=>{try{await DK.install.request()}catch{toast('No se pudo instalar.')}}}
+  else if(st==='installed'&&DK.install.open){b.hidden=false;b.textContent='Abrir la aplicación instalada';b.onclick=()=>DK.install.open()}}catch{}}
+
+/* ---------- ayuda ---------- */
+$('#ayudaBtn').onclick=()=>modal(`<h2>Cómo usar Ingreso a eventos</h2>
+<div class=guiaa><h3>Antes del evento</h3><ol>
+<li><b>Eventos → Nuevo evento.</b> Pon nombre, fecha, lugar, valor, cupo, acompañantes, la <b>imagen del encabezado</b> (la pieza del evento) y las preguntas propias del formulario. Para repetir un formulario usa <b>Duplicar</b>.</li>
+<li><b>Inscripción.</b> Escribe la cédula: si la persona ya vino a otro evento, sus datos se completan solos. También puedes <b>importar una lista de Excel</b> (por ejemplo, de un Formulario de Google).</li>
+<li><b>Personas → Base de asociados.</b> Carga el Excel de asociados: al escribir la cédula la app dice si es asociado activo y le aplica el <b>valor para asociados</b> del evento.</li>
+<li><b>Autorización de datos.</b> Toda inscripción exige marcar la autorización de tratamiento de datos (Ley 1581 de 2012). Queda guardada con fecha.</li>
+<li><b>Enviar códigos pendientes.</b> Manda a cada persona su código por WhatsApp, mensaje de texto o correo.</li>
+<li><b>Pagos.</b> Revisa comprobantes, sube la foto y marca <b>Verificar</b>. Usa <b>Recordar pagos pendientes</b> para cobrar a quien falta.</li></ol>
+<h3>El día del evento</h3><ol>
+<li>Abre <b>Puerta</b> con internet 10 minutos antes, en cada celular o computador de ingreso, y ponle nombre (Puerta 1, Puerta 2).</li>
+<li>Elige cómo escanear: <b>Lector de QR</b>, <b>Cámara del celular</b> o <b>Documento o nombre</b>. Verde: pasa. Ámbar: debe el pago. Rojo: ya entró o no está inscrito.</li>
+<li>Haz dos filas: rápida (QR y pago al día) y novedades (pagos, inscripción en la puerta).</li>
+<li><b>Entrega de kits o refrigerios:</b> en el evento escribe qué se entrega. En Puerta elige <b>Entregar</b>: cada escaneo entrega y queda registrado; si alguien vuelve, sale en rojo.</li></ol>
+<h3>Después del evento</h3><ol>
+<li><b>Asistencia</b>: quién vino y quién no, llegadas por hora y por puerta. Descarga el <b>Excel completo</b> (trae una hoja de resumen).</li>
+<li><b>Personas</b>: la base de todos los eventos, con cuántas veces ha asistido cada quien.</li>
+<li><b>Copia de seguridad</b> (en Eventos): descárgala de vez en cuando.</li></ol>
+<h3>Para practicar</h3><p>En Eventos toca <b>Evento de ejemplo</b>: crea un evento completo con personas ficticias y una guía de pruebas. Se borra con <b>Borrar ejemplo</b>.</p>
+<h3>Tu equipo</h3><p>Cada persona entra con su usuario y contraseña. Un administrador los crea en el botón con su nombre, arriba, → <b>Usuarios del equipo</b>. Rol <b>Puerta e inscripción</b> para quien inscribe, verifica pagos y registra ingresos; <b>Administrador</b> para quien crea eventos y carga la base de asociados.</p></div>`);
+
+/* ---------- Excel (SheetJS bajo demanda) ---------- */
+let xlP=null;function xl(){return xlP||(xlP=new Promise((ok,ko)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlP=null;ko()};document.head.appendChild(s)}))}
+const safe=v=>typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:v;
+async function exportar(nombre,hoja,rows,extra){if(!DL){toast('Las descargas no están disponibles en esta vista.');return}
+  rows=rows.map(r=>r.map(safe));const fn=nombre.replace(/[\\/:*?"<>|]/g,'-').slice(0,120);
+  try{const X=await xl();const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((_,i)=>({wch:Math.min(40,Math.max(10,...rows.slice(0,200).map(r=>String(r[i]??'').length)))}));const wb=X.utils.book_new();for(const[hn,hr]of extra||[]){const w2=X.utils.aoa_to_sheet(hr.map(r=>r.map(safe)));w2['!cols']=[{wch:34},{wch:22}];X.utils.book_append_sheet(wb,w2,hn.slice(0,31))}X.utils.book_append_sheet(wb,ws,hoja.slice(0,31));
+    const out=X.write(wb,{bookType:'xlsx',type:'array'});await DL.save({filename:fn+'.xlsx',data:new Uint8Array(out)})}
+  catch(e){if(e?.code==='declined')return;if(e&&e.code){toast('No se pudo descargar ('+e.code+').');return}
+    const csv='﻿'+rows.map(r=>r.map(v=>{v=String(v??'');return/[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
+    try{await DL.save({filename:fn+'.csv',data:csv})}catch(e2){if(e2?.code!=='declined')toast('No se pudo descargar.')}}}
+
+/* ---------- Importar lista ---------- */
+$('#imp').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!ev())return;const e=ev();let rows;
+  try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+    else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
+  rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));if(rows.length<2){toast('El archivo no tiene filas.');return}
+  const H=rows[0].map(norm),ix=re=>H.findIndex(h=>re.test(h));
+  const m={nom:ix(/^(nombre|nombres|nombre completo|name|asistente)/),ape:ix(/apellido/),doc:ix(/(documento|cedula|identificacion|^cc$|^doc|^nit)/),cel:ix(/(celular|telefono|whatsapp|movil)/),mail:ix(/(correo|e-?mail)/)};
+  const cm=(e.campos||[]).map(c=>[c.id,H.indexOf(norm(c.label))]);
+  if(m.nom<0||m.doc<0){modal(`<h2>No encontré las columnas</h2><p>La primera fila del archivo debe tener los títulos. Necesito al menos una columna <b>Nombre</b> y una <b>Documento</b> (o Cédula). Encontré: ${esc(rows[0].join(', '))}.</p>`);return}
+  const ya=new Set(INS.map(p=>digits(p.documento)||p.documento)),nuevos=[];
+  for(const r of rows.slice(1)){const g=i=>i>=0?String(r[i]??'').trim():'';const d=g(m.doc),k=digits(d)||d;if(!d||!g(m.nom)||ya.has(k))continue;ya.add(k);
+    const extra={};for(const[id,i]of cm)if(i>=0)extra[id]=g(i);
+    nuevos.push({nombre:(g(m.nom)+' '+g(m.ape)).trim(),documento:d,celular:g(m.cel),correo:g(m.mail),extra})}
+  const b=modal(`<h2>Importar lista</h2><p>${rows.length-1} filas en el archivo. <b>${nuevos.length}</b> personas nuevas; las que ya estaban inscritas o no tienen documento se omiten.</p>
+    <p class=muted>Columnas reconocidas: Nombre${m.ape>=0?' + Apellidos':''}, Documento${m.cel>=0?', Celular':''}${m.mail>=0?', Correo':''}${cm.filter(c=>c[1]>=0).length?', '+cm.filter(c=>c[1]>=0).length+' preguntas del evento':''}.${total(e,0)>0?' El pago quedará pendiente; verifícalo luego en Pagos.':''}</p>
+    <p class=muted style="font-size:14px">Importa solo personas que ya autorizaron el tratamiento de sus datos (por ejemplo, con una casilla en el Formulario de Google). Quedan marcadas con “autorización externa”.</p>
+    <div class=row><button class="btn pri" id=goImp type=button ${nuevos.length?'':'disabled'}>Importar ${nuevos.length}</button></div><p id=impSt class=muted></p>`);
+  b.querySelector('#goImp').onclick=async y=>{y.target.disabled=true;const cA=campoAso(e);const st=b.querySelector('#impSt');let n=0;
+    for(const d of nuevos){const id=db.collection('inscritos').doc().id,aso=asoEstado(d.documento)?.ok??(cA?d.extra?.[cA.id]==='Sí':false),t=total(e,0,aso);const rec={eventoId:e.id,codigo:codigo(),...d,asociado:aso,autoriza:{fecha:new Date().toISOString(),por:me,via:'importado'},docN:digits(d.documento),acomp:[],pago:t>0?{estado:'pendiente',valor:t}:{estado:'no_aplica',valor:0},ingreso:null,origen:'importado',creado:new Date().toISOString(),creadoPor:me};
+      INS.push({id,...rec});if(!await put('set','inscritos/'+id,rec))break;n++;st.textContent=`Importando… ${n} de ${nuevos.length}`;await new Promise(r=>setTimeout(r,120))}
+    st.textContent=`Listo: ${n} personas importadas.`;render()}};
+function parseCSV(t){t=t.replace(/^﻿/,'');const h=t.split(/\r?\n/)[0],sep=[';',',','\t'].sort((a,b)=>h.split(b).length-h.split(a).length)[0];const R=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!=='\r')f+=c}
+  if(f||r.length){r.push(f);R.push(r)}return R}
+
+/* ---------- PERSONAS (todos los eventos) ---------- */
+let PER=null,perF='todos',perLoading=false;
+$('#perSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;perF=b.dataset.f;$$('#perSeg button').forEach(i=>i.classList.toggle('on',i===b));rPer()};$('#qPer').oninput=()=>rPer();
+$('#perRe').onclick=()=>loadPer();
+async function loadPer(){if(!db||perLoading)return;perLoading=true;$('#perTb').innerHTML='<tr><td colspan=6 class=muted>Cargando la base de datos…</td></tr>';
+  try{const all=[];let s=await db.collection('inscritos').get();for(const d of s.docs)all.push({id:d.id,...d.data()});
+    const map=new Map(),E=Object.fromEntries(EV.map(e=>[e.id,e]));
+    const add=(nombre,doc,cel,mail,evId,asis,rol)=>{const k=digits(doc)||norm(nombre);if(!k)return;let o=map.get(k);if(!o){o={nombre,documento:doc,celular:cel,correo:mail,ev:[]};map.set(k,o)}if(!o.celular&&cel)o.celular=cel;if(!o.correo&&mail)o.correo=mail;o.ev.push({evId,asis,rol})};
+    for(const p of all){add(p.nombre,p.documento,p.celular,p.correo,p.eventoId,!!p.ingreso,'Titular');(p.acomp||[]).forEach((a,i)=>{if(a.documento)add(a.nombre,a.documento,'','',p.eventoId,!!p.ingreso&&(p.ingreso.acompIn??nA(p))>i,'Acompañante de '+p.nombre)})}
+    PER=[...map.values()].map(o=>{const at=o.ev.filter(x=>x.asis).map(x=>E[x.evId]).filter(Boolean).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));return{...o,ins:o.ev.length,asis:o.ev.filter(x=>x.asis).length,ult:at[0]}}).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre)))}
+  catch(e){PER=[];toast('No se pudo cargar la base de datos ('+(e.message||e.code)+').')}
+  perLoading=false;rPer()}
+function rPer(){if(!PER)return;const E=Object.fromEntries(EV.map(e=>[e.id,e]));
+  const si=PER.filter(p=>p.asis>0).length,ins=PER.reduce((s,p)=>s+p.ins,0),as=PER.reduce((s,p)=>s+p.asis,0);
+  $('#perKpi').innerHTML=`<div class=kpi><span>Personas en la base</span><b>${PER.length}</b><small>en ${EV.length} eventos</small></div><div class=kpi><span>Han asistido al menos una vez</span><b>${si}</b><small>${PER.length?Math.round(si/PER.length*100):0}% de las personas</small></div><div class=kpi><span>Asistencia general</span><b>${ins?Math.round(as/ins*100):0}%</b><small>${as} asistencias de ${ins} inscripciones</small></div>`;
+  const q=norm($('#qPer').value);let l=perF==='si'?PER.filter(p=>p.asis>0):perF==='no'?PER.filter(p=>!p.asis):PER;if(q)l=l.filter(p=>norm(p.nombre).includes(q)||digits(p.documento).includes(digits(q)||'@@'));
+  $('#perTb').innerHTML=l.length?l.slice(0,400).map((p,i)=>`<tr data-i="${PER.indexOf(p)}" style="cursor:pointer"><td><b>${esc(p.nombre)}</b></td><td>${esc(p.documento)}</td><td>${esc(p.celular)}</td><td class=n>${p.ins}</td><td class=n>${p.asis}</td><td>${p.ult?esc(p.ult.nombre)+' <span class=muted>'+esc(fechaTxt(p.ult.fecha))+'</span>':'<span class="tag bad">Ninguno</span>'}</td></tr>`).join('')+(l.length>400?`<tr><td colspan=6 class=muted>Mostrando 400 de ${l.length}. Usa la búsqueda o descarga el Excel.</td></tr>`:''):'<tr><td colspan=6 class=muted>Nada para mostrar.</td></tr>'}
+$('#perTb').addEventListener('click',x=>{const tr=x.target.closest('tr[data-i]');if(!tr)return;const p=PER[+tr.dataset.i],E=Object.fromEntries(EV.map(e=>[e.id,e]));
+  modal(`<h2>${esc(p.nombre)}</h2><p class=muted>Doc. ${esc(p.documento)}${p.celular?' · '+esc(p.celular):''}${p.correo?' · '+esc(p.correo):''}</p>${contactHTML(p)}<p>Asistió a <b>${p.asis}</b> de ${p.ins} eventos en los que se inscribió.</p>
+  <table><thead><tr><th>Evento</th><th>Fecha</th><th>Asistió</th></tr></thead><tbody>${p.ev.map(x=>({...x,e:E[x.evId]})).sort((a,b)=>(b.e?.fecha||'').localeCompare(a.e?.fecha||'')).map(x=>`<tr><td>${esc(x.e?.nombre||'Evento eliminado')}${x.rol!=='Titular'?'<br><small class=muted>'+esc(x.rol)+'</small>':''}</td><td>${esc(fechaTxt(x.e?.fecha))}</td><td>${x.asis?'<span class="tag ok">Sí</span>':'<span class="tag bad">No</span>'}</td></tr>`).join('')}</tbody></table>`)});
+$('#perX').onclick=()=>{if(!PER)return;const E=Object.fromEntries(EV.map(e=>[e.id,e]));const evs=[...EV].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+  exportar('Base de datos de personas '+new Date().toLocaleDateString('es-CO').replace(/\//g,'-'),'Personas',[['Nombre','Documento','Celular','Correo','Eventos inscritos','Eventos asistidos','% asistencia','Último evento al que asistió',...evs.map(e=>e.nombre+' ('+e.fecha+')')],
+    ...PER.map(p=>[p.nombre,p.documento,p.celular,p.correo,p.ins,p.asis,p.ins?Math.round(p.asis/p.ins*100)+'%':'',p.ult?p.ult.nombre:'',...evs.map(e=>{const r=p.ev.find(x=>x.evId===e.id);return r?(r.asis?'Asistió':'No asistió'):''})])])};
+
+route();init();
+}
+</script>
+</body>
+</html>
