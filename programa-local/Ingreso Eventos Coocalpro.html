@@ -425,7 +425,8 @@ async function fillNames(){if(!U)return;const els=$$('[data-uid]');const ids=[..
 /* ---------- arranque ---------- */
 async function init(){
   const use=window.claude&&window.claude.use;
-  if(!use){banner('Esta página guarda los datos en Claude: ábrela desde su enlace de claude.ai.');render();return}
+  if(!use){if(location.protocol==='file:'){const b=$('#banner');b.innerHTML='Este archivo es la versión de Claude y no funciona abierto en el computador. <a class="btn sm pri" href="programa-local/Ingreso%20Eventos%20Coocalpro.html">Abrir el programa del computador</a>';b.hidden=false}
+    else banner('Esta página guarda los datos en Claude: ábrela desde su enlace de claude.ai.');render();return}
   [db,U,DL,AS,DK]=await Promise.all(['db','user','downloads','assets','desktop'].map(n=>window.claude.use(n).catch(()=>null)));setupDesktop();if(view==='inscribir'&&!$('#fIns').dataset.id)buildForm();
   if(!db){banner('No se pudo abrir la base de datos de este computador. Usa Chrome o Edge.');render();return}
   if(U){try{me=(await U.id())||''}catch{}try{if(await U.can('data.write')===false){canW=false;banner('Tienes acceso de solo lectura: puedes consultar, pero no inscribir ni registrar ingresos.')}}catch{}}
