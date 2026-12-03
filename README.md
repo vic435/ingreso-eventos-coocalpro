@@ -1,6 +1,6 @@
 # Ingreso a eventos · Coocalpro
 
-Programa para manejar los eventos de la cooperativa: inscripción con acompañantes, registro y verificación de pagos, envío del código QR por WhatsApp, mensaje de texto o correo, ingreso rápido en la puerta y base de datos de quién asistió y quién no.
+Programa para manejar los eventos de la cooperativa: inscripción con acompañantes, registro y verificación de pagos, envío del código QR por WhatsApp, mensaje de texto o correo, ingreso rápido en la puerta, entrega de kits o refrigerios, base de asociados con tarifa propia, autorización de datos personales (Ley 1581 de 2012) y base de datos de quién asistió y quién no.
 
 ## Archivos
 

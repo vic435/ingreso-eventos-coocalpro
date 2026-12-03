@@ -60,6 +60,9 @@ fieldset{border:1px solid var(--line);border-radius:6px;padding:12px 14px;displa
 .evimg{display:block;width:100%;height:auto;max-height:190px;object-fit:contain;border-radius:6px;background:var(--bg);margin-bottom:6px}
 .evban{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
 .evprev{max-height:90px;max-width:220px;border-radius:6px;border:1px solid var(--line)}
+.asomsg{margin:-4px 0 0;font-size:14px;color:var(--mut)}.asomsg.ok{color:var(--ok);font-weight:700}.asomsg.warn{color:#a15c00;font-weight:700}
+.hd{align-items:flex-start;line-height:1.35}.hd small{display:block;color:var(--mut);font-size:13px;margin-top:4px;font-weight:400}
+.acc button{min-height:46px;font-size:15px}
 .tk{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;position:relative}
 .tk.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .tkm{padding:18px 20px;display:grid;gap:4px}.date{font-weight:700;color:var(--acc2);font-size:14px}.meta{font-size:14px;color:var(--mut)}
@@ -216,6 +219,7 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
       <label class="row" style="font-weight:500"><span class="muted">Punto de ingreso</span><input id="punto" value="Puerta 1"></label>
       <div id="doorCount" class="count"></div>
     </div>
+    <div class="seg modos acc" id="accSeg" hidden><button data-a="ingreso" type="button">Registrar ingreso</button><button data-a="kit" type="button" id="accKit">Entregar kit</button></div>
     <div class="seg modos" id="modoSeg">
       <button data-m="lector" type="button">Lector de QR</button>
       <button data-m="camara" type="button">Cámara del celular</button>
@@ -278,6 +282,10 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
 <section id="v-personas" class="view" hidden>
   <div class="head"><div><h1>Personas</h1><p class="sub">La base de datos de todos los eventos: quién se inscribió, a cuántos eventos asistió y a cuáles no fue.</p></div>
     <div class="row"><button class="btn" id="perRe" type="button">Actualizar</button><button class="btn pri" id="perX" type="button">Descargar Excel</button></div></div>
+  <div class="panel" id="asoPanel"><div class="row" style="justify-content:space-between"><div><h2>Base de asociados</h2><p class="muted" id="asoSt" style="margin:4px 0 0"></p></div>
+    <div class="row"><label class="btn pri" for="asoFile">Cargar Excel de asociados</label><button class="btn ghost" id="asoDel" type="button" hidden>Borrar base</button></div></div>
+    <p class="muted" style="font-size:14px;margin:8px 0 0">El archivo necesita una columna <b>Documento</b> (o Cédula) y una <b>Nombre</b>. Si trae una columna <b>Estado</b>, quienes estén inactivos o retirados no reciben tarifa de asociado. Al escribir la cédula en la inscripción, la app dice si la persona es asociada. Cárgalo de nuevo cuando cambie: reemplaza la base anterior.</p>
+    <input type="file" id="asoFile" accept=".xlsx,.xls,.csv,.txt" hidden></div>
   <div id="perKpi" class="kpis"></div>
   <div class="panel">
     <div class="row" style="justify-content:space-between">
@@ -320,9 +328,9 @@ let view='eventos',editId=null,fromDoor=null,last=null;
 let Q=LS.get('cola',[]);
 const ev=()=>EV.find(e=>e.id===cur);
 const nA=p=>(p.acomp||[]).length;
-const total=(e,n)=>(Number(e?.valor)||0)+(Number(e?.valorAcomp)||0)*n;
-const pagoOk=p=>total(ev(),nA(p))<=0||['verificado','cortesia'].includes(p.pago?.estado);
-function pagoTag(p){const t=total(ev(),nA(p));if(t<=0)return'<span class=tag>Gratis</span>';const s=p.pago?.estado;return s==='verificado'?'<span class="tag ok">Pagado</span>':s==='cortesia'?'<span class="tag ok">Cortesía</span>':'<span class="tag warn">Pago pendiente</span>'}
+const total=(e,n,aso)=>(aso&&e?.valorAso!==''&&e?.valorAso!=null?Number(e.valorAso)||0:Number(e?.valor)||0)+(Number(e?.valorAcomp)||0)*n;
+const pagoOk=p=>total(ev(),nA(p),p.asociado)<=0||['verificado','cortesia'].includes(p.pago?.estado);
+function pagoTag(p){const t=total(ev(),nA(p),p.asociado);if(t<=0)return'<span class=tag>Gratis</span>';const s=p.pago?.estado;return s==='verificado'?'<span class="tag ok">Pagado</span>':s==='cortesia'?'<span class="tag ok">Cortesía</span>':'<span class="tag warn">Pago pendiente</span>'}
 
 /* ---------- avisos ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)}
@@ -377,7 +385,7 @@ async function init(){
     if(evOk&&!ev()&&NEED.includes(view)){location.hash='eventos';return}
     if(view==='inscribir'&&!$('#fIns').innerHTML)buildForm();
     render()},e=>{clearTimeout(t);banner('No se pudieron leer los eventos ('+(e.message||e.code)+').')});
-  if(cur)subIns();
+  if(cur)subIns();subAso();
   flush();setInterval(flush,15000);
 }
 function subIns(){if(unsub)unsub();INS=[];insOk=false;if(!cur||!db)return;
@@ -401,6 +409,45 @@ function render(){const e=ev();$('#evChip').textContent=e?e.nombre+' · '+fechaT
   $$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));netInd();
   ({eventos:rEventos,inscribir:rLista,pagos:rPagos,puerta:rPuerta,asistencia:rAsis,personas:rPer})[view]?.()}
 
+/* ---------- autorización de datos (Ley 1581 de 2012) ---------- */
+const HD_TXT='Autorizo a COOCALPRO, Cooperativa de Ahorro y Crédito, para recolectar, guardar y usar mis datos personales (nombre, documento, celular y correo, y los de mis acompañantes) con el fin de gestionar mi inscripción, pago e ingreso a este evento y enviarme información relacionada, según la Ley 1581 de 2012 y su política de tratamiento de datos. Puedo conocer, actualizar, corregir o pedir que se borren mis datos.';
+
+/* ---------- BASE DE ASOCIADOS ---------- */
+let ASO=new Map(),asoMeta=null,asoIds=[];
+const INACT=/(inact|retir|exclu|suspend|cancel|bloq|fallec)/;
+const asoTag=p=>p.asociado?'<span class="tag ok">Asociado</span>':'';
+function subAso(){if(!db)return;db.collection('asociados').onSnapshot(s=>{const m=new Map();let fe='';
+  for(const d of s.docs){const x=d.data();for(const it of x.items||[]){const[k,n,est]=String(it).split('|');if(k)m.set(k,{n:n||'',est:est||''})}if((x.fecha||'')>fe)fe=x.fecha}
+  ASO=m;asoIds=s.docs.map(d=>d.id);asoMeta=m.size?{fecha:fe}:null;rAso();if(view==='inscribir')asoUI()},()=>{})}
+function asoEstado(doc){const k=digits(doc);if(!ASO.size||k.length<4)return undefined;const a=ASO.get(k);if(!a)return{ok:false};return{ok:!INACT.test(norm(a.est)),n:a.n,est:a.est}}
+function campoAso(e){return(e?.campos||[]).find(c=>c.tipo==='si_no'&&/asociad/.test(norm(c.label)))}
+function formAso(){const f=$('#fIns'),e=ev();if(!f||!f.elements.documento)return false;const s=asoEstado(f.elements.documento.value);if(s)return s.ok;const c=campoAso(e);return c?f.elements['x_'+c.id]?.value==='Sí':false}
+function asoUI(){const f=$('#fIns'),m=$('#asoMsg');if(!m||!f.elements.documento)return;const s=asoEstado(f.elements.documento.value);
+  if(!s)m.hidden=true;else{m.hidden=false;m.className='asomsg '+(s.ok?'ok':s.n?'warn':'');m.textContent=s.ok?'✓ Asociado activo: '+s.n:s.n?'Está en la base de asociados con estado “'+s.est+'”: no recibe tarifa de asociado.':'No aparece en la base de asociados.'}
+  const c=campoAso(ev()),sel=c&&f.elements['x_'+c.id];if(s&&sel)sel.value=s.ok?'Sí':'No';
+  const t=$('#tot');if(t)t.textContent=money(total(ev(),acRead().length,formAso()))}
+$('#fIns').addEventListener('input',x=>{const n=x.target.name||'';if(n==='documento'||n.startsWith('x_'))asoUI()});
+function rAso(){const st=$('#asoSt');if(!st)return;const act=[...ASO.values()].filter(a=>!INACT.test(norm(a.est))).length;
+  st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
+  $('#asoDel').hidden=!asoMeta}
+$('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let rows;
+  try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
+  rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));const RD=/(documento|cedula|identificacion|^cc$|^nit|^doc)/;
+  const hi=rows.slice(0,10).findIndex(r=>r.some(c=>RD.test(norm(c))));
+  if(hi<0){modal('<h2>No encontré la columna del documento</h2><p>La primera fila del archivo debe tener los títulos, con una columna <b>Documento</b> o <b>Cédula</b> y otra <b>Nombre</b>.</p>');return}
+  const H=rows[hi].map(norm),ix=re=>H.findIndex(h=>re.test(h)),cd=ix(RD),cn=ix(/(nombre|asociado|razon social)/),ca=ix(/apellido/),ce=ix(/(estado|situacion|condicion)/);
+  const m=new Map(),cl=v=>String(v??'').replace(/\|/g,' ').trim();
+  for(const r of rows.slice(hi+1)){const k=digits(r[cd]);if(k.length<4)continue;m.set(k,k+'|'+(cl(cn>=0?r[cn]:'')+' '+cl(ca>=0?r[ca]:'')).trim().slice(0,60)+'|'+(ce>=0?cl(r[ce]).slice(0,24):''))}
+  if(!m.size){toast('No encontré documentos en el archivo.');return}
+  const L=[...m.values()],ina=L.filter(a=>INACT.test(norm(a.split('|')[2]))).length;
+  const b=modal(`<h2>Cargar base de asociados</h2><p>Encontré <b>${L.length.toLocaleString('es-CO')}</b> asociados${ce>=0?' ('+ina.toLocaleString('es-CO')+' inactivos o retirados)':''}.${asoMeta?' Reemplaza la base anterior de '+ASO.size.toLocaleString('es-CO')+'.':''}</p>
+    <p class=muted>Columnas reconocidas: Documento${cn>=0?', Nombre':''}${ca>=0?', Apellidos':''}${ce>=0?', Estado':' (sin columna Estado: todos quedan como activos)'}.</p><div class=row><button class="btn pri" id=asoGo type=button>Cargar ${L.length.toLocaleString('es-CO')}</button></div><p id=asoPr class=muted></p>`);
+  b.querySelector('#asoGo').onclick=async y=>{y.target.disabled=true;const pr=b.querySelector('#asoPr'),T=500,nl=Math.ceil(L.length/T),fe=new Date().toISOString(),viejos=[...asoIds],nuevos=new Set();
+    for(let i=0;i<nl;i++){const id='lote-'+i;nuevos.add(id);if(!await put('set','asociados/'+id,{items:L.slice(i*T,(i+1)*T),fecha:fe,por:me})){pr.textContent='Se detuvo la carga. Intenta de nuevo.';y.target.disabled=false;return}pr.textContent=`Guardando… ${Math.min(L.length,(i+1)*T).toLocaleString('es-CO')} de ${L.length.toLocaleString('es-CO')}`}
+    for(const id of viejos)if(!nuevos.has(id))await put('delete','asociados/'+id);
+    closeM();toast(`Base de asociados cargada: ${L.length.toLocaleString('es-CO')} personas.`)}};
+$('#asoDel').onclick=async()=>{if(!await ask(`¿Borrar la base de ${ASO.size.toLocaleString('es-CO')} asociados? Las inscripciones ya hechas no cambian.`,'Borrar base'))return;for(const id of [...asoIds])await put('delete','asociados/'+id);toast('Base de asociados borrada.')};
+
 /* ---------- imagen de encabezado del evento ---------- */
 const okImg=e=>!!(e&&e.imagen&&/^[A-Za-z0-9_-]{8,64}$/.test(e.imagen));
 const evImgSrc=e=>'/_blob/'+e.imagen;
@@ -416,7 +463,7 @@ function rEventos(){const el=$('#evList');
   el.innerHTML=EV.map(e=>`<article class="tk${e.id===cur?' on':''}"><div class=tkm>${evImgHTML(e,'evimg')}
     <div class=date>${esc(fechaTxt(e.fecha))}${e.hora?' · '+esc(e.hora):''}${e.cerrado?' · <span class="tag bad">Inscripciones cerradas</span>':''}</div>
     <h3>${esc(e.nombre)}</h3>${e.lugar?`<p class=muted>${esc(e.lugar)}</p>`:''}
-    <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} · ${Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes'}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}</p>
+    <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(e.valorAso!==''&&e.valorAso!=null?' (asociados '+esc(money(e.valorAso))+')':'')+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} · ${Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes'}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}${e.kitNombre?' · Entrega: '+esc(e.kitNombre):''}</p>
     <div class=row style="margin-top:6px"><button class="btn sm ghost" data-ed="${esc(e.id)}" type=button>Editar</button><button class="btn sm ghost" data-dup="${esc(e.id)}" type=button>Duplicar</button><button class="btn sm ghost" data-del="${esc(e.id)}" type=button>Eliminar</button></div></div>
     <div class=tks><button class="btn pri" data-go=puerta data-id="${esc(e.id)}" type=button>Puerta</button><button class=btn data-go=inscribir data-id="${esc(e.id)}" type=button>Inscribir</button><button class=btn data-go=pagos data-id="${esc(e.id)}" type=button>Pagos</button><button class=btn data-go=asistencia data-id="${esc(e.id)}" type=button>Asistencia</button></div></article>`).join('')}
 $('#evList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -436,6 +483,9 @@ function evForm(e){
     <label>Lugar<input name=lugar value="${esc(e.lugar)}"></label>
     <div class=g2><label>Valor por persona (0 = gratis)<input type=number min=0 step=100 name=valor value="${esc(e.valor??0)}" inputmode=numeric></label><label>Valor por acompañante<input type=number min=0 step=100 name=valorAcomp value="${esc(e.valorAcomp??0)}" inputmode=numeric></label></div>
     <div class=g2><label>Cupo total de personas (vacío = sin límite)<input type=number min=0 name=cupo value="${esc(e.cupo||'')}" inputmode=numeric></label><label>Máximo de acompañantes por inscrito<input type=number min=0 max=20 name=maxAcomp value="${esc(e.maxAcomp??0)}" inputmode=numeric></label></div>
+    <div class=g2><label>Valor para asociados (vacío = igual al valor por persona)<input type=number min=0 step=100 name=valorAso value="${esc(e.valorAso??'')}" inputmode=numeric></label><span></span></div>
+    <fieldset><legend>Entrega en el evento</legend><p class=muted style="font-size:14px">Si entregan kit, refrigerio o regalo, escríbelo aquí. En la Puerta aparece el modo de entrega, para que nadie reciba dos veces.</p>
+      <div class=g2><label>¿Qué se entrega? (vacío = nada)<input name=kitNombre value="${esc(e.kitNombre||'')}" placeholder="Kit, refrigerio, regalo…" maxlength=40></label><label class=chk style="align-self:end"><input type=checkbox name=kitAcomp ${e.kitAcomp?'checked':''}> También uno por cada acompañante</label></div></fieldset>
     ${AS?`<fieldset><legend>Imagen del encabezado</legend><p class=muted style="font-size:14px">La pieza gráfica del evento. Sale arriba en la inscripción, en la tarjeta del evento y en la imagen del QR que se envía.</p>
       ${okImg(e)?`<div class=row>${evImgHTML(e,'evprev')}<label class=chk><input type=checkbox name=quitarImg> Quitar la imagen</label></div>`:''}
       <label>${okImg(e)?'Cambiar por otra imagen':'Subir imagen'}<input type=file name=imagen accept="image/*"></label></fieldset>`:''}
@@ -458,7 +508,7 @@ function evForm(e){
     if(!v('nombre')||!v('fecha')){toast('Falta el nombre o la fecha del evento.');return}
     const campos=[...C.querySelectorAll('.cr')].map(r=>({id:r.dataset.id,label:r.querySelector('[data-k=label]').value.trim(),tipo:r.querySelector('[data-k=tipo]').value,opciones:r.querySelector('[data-k=opciones]').value.split(',').map(s=>s.trim()).filter(Boolean),req:r.querySelector('[data-k=req]').checked})).filter(c=>c.label);
     const id=e.id||db.collection('eventos').doc().id;
-    const data={nombre:v('nombre'),fecha:v('fecha'),hora:v('hora'),lugar:v('lugar'),valor:Number(v('valor'))||0,valorAcomp:Number(v('valorAcomp'))||0,cupo:Number(v('cupo'))||0,maxAcomp:Math.min(20,Number(v('maxAcomp'))||0),campos,cerrado:!!f.elements.cerrado?.checked,imagen:f.elements.quitarImg?.checked?'':(e.imagen||''),creado:e.creado||new Date().toISOString()};
+    const data={nombre:v('nombre'),fecha:v('fecha'),hora:v('hora'),lugar:v('lugar'),valor:Number(v('valor'))||0,valorAcomp:Number(v('valorAcomp'))||0,cupo:Number(v('cupo'))||0,maxAcomp:Math.min(20,Number(v('maxAcomp'))||0),valorAso:v('valorAso')===''?'':Math.max(0,Number(v('valorAso'))||0),kitNombre:v('kitNombre').slice(0,40),kitAcomp:!!f.elements.kitAcomp?.checked,campos,cerrado:!!f.elements.cerrado?.checked,imagen:f.elements.quitarImg?.checked?'':(e.imagen||''),creado:e.creado||new Date().toISOString()};
     const fi=f.elements.imagen?.files?.[0];
     if(fi){if(!/^image\//.test(fi.type)){toast('La imagen del encabezado debe ser una foto o imagen (JPG o PNG).');return}
       const bt=f.querySelector('button.pri');bt.disabled=true;bt.textContent='Subiendo imagen…';
@@ -481,6 +531,7 @@ function buildForm(pre){const e=ev(),f=$('#fIns');if(!e){f.innerHTML='';return}
   f.innerHTML=`<h2>${p.id?'Datos de '+esc(p.nombre):fromDoor?'Inscripción en la puerta':'Nueva persona'}</h2>
   ${fld('nombre','Nombre completo',p.nombre,true)}
   <div class=g2>${fld('documento','Documento',p.documento,true,'inputmode=numeric')}${fld('celular','Celular',p.celular,false,'inputmode=tel')}</div>
+  <p id=asoMsg class=asomsg hidden></p>
   ${fld('correo','Correo',p.correo,false,'type=email')}
   ${(e.campos||[]).map(c=>campo(c,p.extra?.[c.id])).join('')}
   ${Number(e.maxAcomp)>0?`<fieldset><legend>Acompañantes <span class=muted>(máximo ${esc(e.maxAcomp)})</span></legend><div class=step><button type=button class=btn data-ac=-1 aria-label="Uno menos">−</button><output id=nAc>${nA(p)}</output><button type=button class=btn data-ac=1 aria-label="Uno más">+</button></div><div id=acL style="display:grid;gap:10px"></div></fieldset>`:''}
@@ -488,13 +539,14 @@ function buildForm(pre){const e=ev(),f=$('#fIns');if(!e){f.innerHTML='';return}
     <div class=g2><label>Medio de pago<select name=medio><option value="">Aún no ha pagado</option>${MEDIOS.map(m=>`<option ${pg.medio===m?'selected':''}>${m}</option>`).join('')}</select></label><label>Referencia, N.º de recibo o comprobante<input name=ref value="${esc(pg.ref)}"></label></div>
     ${AS?`<label>Foto o PDF del comprobante${pg.comp?' (ya tiene uno: '+compLink(p)+')':''}<input type=file name=comp accept="image/*,application/pdf"></label>`:''}
     <label class=chk><input type=checkbox name=verif ${pg.estado==='verificado'?'checked':''}> Pago verificado: ya revisé el comprobante o la transacción</label></fieldset>`:''}
+  <label class="chk hd"><input type=checkbox name=autoriza ${p.autoriza?'checked':''}><span><span class=req>La persona autoriza el tratamiento de sus datos personales</span><small>${HD_TXT}</small></span></label>
   <div class=row><button class="btn pri">${p.id?'Guardar cambios':fromDoor?'Inscribir y dar ingreso':'Guardar inscripción'}</button>${p.id||fromDoor?'<button type=button class=btn id=cancelEd>Cancelar</button>':''}</div>`;
-  f.dataset.id=p.id||'';acRender(p.acomp||[]);
+  f.dataset.id=p.id||'';acRender(p.acomp||[]);asoUI();
   if(fromDoor&&!p.id)f.elements.documento.value=fromDoor.doc||'',f.elements.nombre.value=fromDoor.nombre||'';
 }
 function acRead(){return $$('#acL .ac').map(r=>({nombre:r.querySelector('[data-a=n]').value.trim(),documento:r.querySelector('[data-a=d]').value.trim()}))}
 function acRender(list){const L=$('#acL');if(L)L.innerHTML=list.map((a,i)=>`<div class="ac g2"><label><span class=req>Acompañante ${i+1}: nombre completo</span><input data-a=n value="${esc(a.nombre)}"></label><label>Documento<input data-a=d value="${esc(a.documento)}" inputmode=numeric></label></div>`).join('');
-  const o=$('#nAc');if(o)o.textContent=list.length;const t=$('#tot');if(t)t.textContent=money(total(ev(),list.length))}
+  const o=$('#nAc');if(o)o.textContent=list.length;const t=$('#tot');if(t)t.textContent=money(total(ev(),list.length,formAso()))}
 $('#fIns').addEventListener('click',x=>{const b=x.target.closest('button');if(!b)return;
   if(b.dataset.ac){const l=acRead(),m=Number(ev().maxAcomp)||0;if(b.dataset.ac==='1'&&l.length<m)l.push({nombre:'',documento:''});else if(b.dataset.ac==='-1')l.pop();acRender(l)}
   if(b.id==='cancelEd'){const d=fromDoor;editId=null;fromDoor=null;buildForm();if(d)location.hash='puerta'}});
@@ -502,6 +554,7 @@ $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.targ
   const v=n=>(f.elements[n]?.value||'').trim(),id=f.dataset.id,old=id?INS.find(p=>p.id===id):null;
   if(!v('nombre')||!v('documento')){toast('Faltan el nombre o el documento.');return}
   for(const c of e.campos||[])if(c.req&&!v('x_'+c.id)){toast('Falta responder: '+c.label);f.elements['x_'+c.id]?.focus();return}
+  if(!f.elements.autoriza?.checked){toast('Falta la autorización de tratamiento de datos personales (Ley 1581 de 2012).');f.elements.autoriza?.focus();return}
   const doc=digits(v('documento'))||v('documento');
   const dup=INS.find(p=>p.id!==id&&(digits(p.documento)||p.documento)===doc);
   if(dup){modal(`<h2>Ya está inscrito</h2><p>${esc(dup.nombre)} (documento ${esc(dup.documento)}) ya está inscrito en este evento con el código <b>${esc(dup.codigo)}</b>.</p><div class=row><button class="btn pri" id=vQR type=button>Ver su QR</button><button class=btn id=vEd type=button>Editar sus datos</button></div>`);
@@ -511,11 +564,11 @@ $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.targ
   if(!id&&e.cerrado&&!fromDoor&&!await ask('Las inscripciones de este evento están cerradas. ¿Inscribir de todas formas?'))return;
   if(Number(e.cupo)){const usados=INS.filter(p=>p.id!==id).reduce((s,p)=>s+1+nA(p),0);if(usados+1+acomp.length>e.cupo&&!await ask(`Se pasa del cupo: ya hay ${usados} de ${e.cupo} personas. ¿Inscribir de todas formas?`))return}
   const extra={};for(const c of e.campos||[])extra[c.id]=v('x_'+c.id);
-  const t=total(e,acomp.length),medio=v('medio');
+  const aso=formAso(),t=total(e,acomp.length,aso),medio=v('medio');
   const pago=t<=0?{estado:'no_aplica',valor:0}:{estado:medio.startsWith('Cortesía')?'cortesia':f.elements.verif?.checked?'verificado':'pendiente',medio,ref:v('ref'),valor:t,
     ...((f.elements.verif?.checked||medio.startsWith('Cortesía'))&&old?.pago?.estado!=='verificado'?{por:me,fechaVer:new Date().toISOString()}:{})};
   if(old?.pago?.comp&&t>0)pago.comp=old.pago.comp;const compF=f.elements.comp?.files?.[0];
-  const datos={nombre:v('nombre'),documento:v('documento'),docN:digits(v('documento')),celular:v('celular'),correo:v('correo'),extra,acomp,pago};
+  const datos={nombre:v('nombre'),documento:v('documento'),docN:digits(v('documento')),celular:v('celular'),correo:v('correo'),extra,acomp,pago,asociado:aso,autoriza:old?.autoriza||{fecha:new Date().toISOString(),por:me,via:fromDoor?'puerta':'inscripcion'}};
   if(old){local(id,datos);put('update','inscritos/'+id,datos);if(compF)subirComp(id,compF);toast('Datos actualizados.');editId=null;buildForm();return}
   const nid=db?db.collection('inscritos').doc().id:'l'+Date.now(),rec={eventoId:e.id,codigo:codigo(),...datos,ingreso:null,origen:fromDoor?'puerta':'inscripcion',creado:new Date().toISOString(),creadoPor:me};
   local(nid,rec);put('set','inscritos/'+nid,rec);if(compF)subirComp(nid,compF);
@@ -530,7 +583,7 @@ function rLista(){const e=ev();if(!e)return;setBan(e);const q=norm($('#qIns').va
   const per=INS.reduce((s,p)=>s+1+nA(p),0);
   $('#nIns').textContent=`${INS.length} inscritos · ${per} personas con acompañantes${Number(e.cupo)?' · cupo '+e.cupo:''}`;
   $('#lIns').innerHTML=!insOk&&!INS.length?'<p class=muted>Cargando…</p>':!l.length?`<p class=muted>${q?'Nadie coincide con la búsqueda.':'Todavía no hay inscritos.'}</p>`:
-    l.slice(0,150).map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>Doc. ${esc(p.documento)} · ${esc(p.codigo)}${nA(p)?' · +'+nA(p)+' acomp.':''}${p.celular?' · '+esc(p.celular):''}</small><div class=row style="gap:6px;margin-top:4px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':'<span class=tag>Código sin enviar</span>'}${p.ingreso?'<span class="tag ok">Ingresó '+esc(hora(p.ingreso.hora))+'</span>':''}</div></div>
+    l.slice(0,150).map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>Doc. ${esc(p.documento)} · ${esc(p.codigo)}${nA(p)?' · +'+nA(p)+' acomp.':''}${p.celular?' · '+esc(p.celular):''}</small><div class=row style="gap:6px;margin-top:4px">${asoTag(p)}${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':'<span class=tag>Código sin enviar</span>'}${p.ingreso?'<span class="tag ok">Ingresó '+esc(hora(p.ingreso.hora))+'</span>':''}</div></div>
     <div class=row style="gap:6px"><button class="btn sm" data-qr="${esc(p.id)}" type=button>Enviar código</button><button class="btn sm ghost" data-ed="${esc(p.id)}" type=button>Editar</button><button class="btn sm ghost" data-rm="${esc(p.id)}" type=button aria-label="Borrar inscripción">Borrar</button></div></div>`).join('')+(l.length>150?`<p class=muted>Mostrando 150 de ${l.length}. Usa la búsqueda.</p>`:'')}
 $('#qIns').oninput=rLista;$('#envTodos').onclick=()=>envioMasivo();
 $('#lIns').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b)return;const p=INS.find(i=>i.id===(b.dataset.qr||b.dataset.ed||b.dataset.rm));if(!p)return;
@@ -541,10 +594,10 @@ $('#lIns').addEventListener('click',async x=>{const b=x.target.closest('button')
 /* ---------- QR y mensaje ---------- */
 function qrM(t){const q=qrcode(0,'M');q.addData(t);q.make();return{n:q.getModuleCount(),d:(r,c)=>q.isDark(r,c)}}
 function qrSvg(t){if(typeof qrcode!=='function')return'<p class=muted>No cargó el generador de QR. Usa el código.</p>';const{n,d}=qrM(t);let p='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(d(r,c))p+=`M${c+3} ${r+3}h1v1h-1z`;return`<svg viewBox="0 0 ${n+6} ${n+6}" shape-rendering="crispEdges" role="img" aria-label="Código QR"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
-function msg(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Tu inscripción a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}${e.lugar?', '+e.lugar:''}) quedó registrada${nA(p)?' con '+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}. Tu código de ingreso es ${p.codigo}. En la entrada muestra tu código QR o di tu número de documento.${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p)))} está pendiente. Envía el comprobante antes del evento para entrar por la fila rápida.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msg(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Tu inscripción a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}${e.lugar?', '+e.lugar:''}) quedó registrada${nA(p)?' con '+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}. Tu código de ingreso es ${p.codigo}. En la entrada muestra tu código QR o di tu número de documento.${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p),p.asociado))} está pendiente. Envía el comprobante antes del evento para entrar por la fila rápida.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
 function medHTML(){return`<ul><li>Ventanilla de Coocalpro</li><li>PSE: <a href="${PSE_URL}" target=_blank rel=noopener>pagar en línea</a></li><li>Davivienda, cuenta de ahorros <b>086000688944</b></li><li>Banco de Bogotá, cuenta corriente <b>281-03936-2</b></li><li>Susuerte</li></ul>`}
 const intl=c=>{const d=digits(c);return d.length===10?'57'+d:d};
-function msgCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu codigo de ingreso a ${e.nombre} (${fechaTxt(e.fecha)}) es ${p.codigo}. Muestralo o di tu documento en la entrada.${pagoOk(p)?'':' Pago pendiente: '+money(total(e,nA(p)))+'. Paga por PSE: '+PSE_URL}`}
+function msgCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu codigo de ingreso a ${e.nombre} (${fechaTxt(e.fecha)}) es ${p.codigo}. Muestralo o di tu documento en la entrada.${pagoOk(p)?'':' Pago pendiente: '+money(total(e,nA(p),p.asociado))+'. Paga por PSE: '+PSE_URL}`}
 function enlaces(p,k){const e=ev(),c=intl(p.celular),pg=k==='pago',m=pg?msgPago(p):msg(p),su=pg?'Recordatorio de pago: '+e.nombre:'Tu código de ingreso: '+e.nombre;
   return{wa:c?`https://wa.me/${c}?text=${encodeURIComponent(m)}`:'',sms:c?`sms:+${c}?&body=${encodeURIComponent(pg?msgPagoCorto(p):msgCorto(p))}`:'',
     gm:p.correo?`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.correo)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`:'',
@@ -555,8 +608,8 @@ function contactHTML(p){const c=intl(p.celular);return c?`<span class=ct><a clas
 function marcarEnvio(id,via,k){const p=INS.find(i=>i.id===id);if(!p)return;const env={via,fecha:new Date().toISOString(),por:me},f=k==='pago'?'recordado':'enviado';local(id,{[f]:env});put('update','inscritos/'+id,{[f]:env})}
 document.addEventListener('click',x=>{const a=x.target.closest('a[data-via]');if(!a)return;const w=a.closest('[data-pid]');if(w){marcarEnvio(w.dataset.pid,a.dataset.via,w.dataset.k);const r=a.closest('.envrow');if(r)r.classList.add('hecho')}});
 function showQR(p){if(!p)return;const e=ev();
-  const b=modal(`${evImgHTML(e,'evban')}<div class=qrbox><div class=qr>${qrSvg(p.codigo)}</div><div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)}</span><h2>${esc(p.nombre)}</h2><span class=code>${esc(p.codigo)}</span><span>Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañantes':''}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div></div>
-  ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p)))}</b>${medHTML()}</div>`}
+  const b=modal(`${evImgHTML(e,'evban')}<div class=qrbox><div class=qr>${qrSvg(p.codigo)}</div><div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)}</span><h2>${esc(p.nombre)}</h2><span class=code>${esc(p.codigo)}</span><span>Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div></div>
+  ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p),p.asociado))}</b>${medHTML()}</div>`}
   <h3 style="font-size:18px">Enviar el código</h3>${envioHTML(p)}
   <div class=row>${DL?'<button class="btn pri" id=qDl type=button>Descargar imagen del QR</button>':''}<button class=btn id=qCp type=button>Copiar mensaje</button></div>
   ${p.enviado?`<small class=muted>Último envío: ${esc(p.enviado.via)}, ${esc(new Date(p.enviado.fecha).toLocaleString('es-CO'))}</small>`:''}
@@ -576,19 +629,19 @@ async function qrPng(p,conImg){if(typeof qrcode!=='function')return;const{n,d}=q
 $('#cpMed').onclick=async()=>{try{await navigator.clipboard.writeText(PAGO_INFO);toast('Medios de pago copiados.')}catch{toast('No se pudo copiar.')}};
 let pF='pend';
 $('#pSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;pF=b.dataset.f;$$('#pSeg button').forEach(i=>i.classList.toggle('on',i===b));rPagos()};$('#qPag').oninput=()=>rPagos();
-function rPagos(){const e=ev();if(!e)return;$('#medL').innerHTML=medHTML();const conPago=INS.filter(p=>total(e,nA(p))>0);
+function rPagos(){const e=ev();if(!e)return;$('#medL').innerHTML=medHTML();const conPago=INS.filter(p=>total(e,nA(p),p.asociado)>0);
   const ver=conPago.filter(p=>p.pago?.estado==='verificado'),pen=conPago.filter(p=>!pagoOk(p)),cor=conPago.filter(p=>p.pago?.estado==='cortesia');
-  const sum=l=>l.reduce((s,p)=>s+(Number(p.pago?.valor)||total(e,nA(p))),0);
-  $('#pKpi').innerHTML=`<div class=kpi><span>Recaudo verificado</span><b>${money(sum(ver))}</b><small>${ver.length} pagos</small></div><div class=kpi><span>Por verificar</span><b>${pen.length}</b><small>${money(pen.reduce((s,p)=>s+total(e,nA(p)),0))} esperados</small></div><div class=kpi><span>Cortesías</span><b>${cor.length}</b><small>sin pago</small></div>`;
+  const sum=l=>l.reduce((s,p)=>s+(Number(p.pago?.valor)||total(e,nA(p),p.asociado)),0);
+  $('#pKpi').innerHTML=`<div class=kpi><span>Recaudo verificado</span><b>${money(sum(ver))}</b><small>${ver.length} pagos</small></div><div class=kpi><span>Por verificar</span><b>${pen.length}</b><small>${money(pen.reduce((s,p)=>s+total(e,nA(p),p.asociado),0))} esperados</small></div><div class=kpi><span>Cortesías</span><b>${cor.length}</b><small>sin pago</small></div>`;
   if(!conPago.length&&total(e,0)<=0&&!(Number(e.valorAcomp)>0)){$('#pTb').innerHTML='<tr><td colspan=8 class=muted>Este evento es gratuito: no hay pagos que verificar.</td></tr>';return}
   const q=norm($('#qPag').value);let l=pF==='pend'?pen:pF==='ver'?[...ver,...cor]:conPago;
   if(q)l=l.filter(p=>norm(p.nombre).includes(q)||norm(p.documento).includes(q)||norm(p.pago?.ref).includes(q));
-  $('#pTb').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b>${nA(p)?' <span class=muted>+'+nA(p)+'</span>':''}</td><td>${esc(p.documento)}</td><td>${esc(p.pago?.medio||'—')}</td><td>${esc(p.pago?.ref||'—')}</td><td>${compLink(p)}</td><td class=n>${money(p.pago?.valor||total(e,nA(p)))}</td><td>${pagoTag(p)}</td><td>${pagoOk(p)?`<button class="btn sm ghost" data-un="${esc(p.id)}" type=button>Volver a pendiente</button>`:`<div class=ct><button class="btn sm ok" data-pv="${esc(p.id)}" type=button>Verificar</button>${contactHTML(p)}</div>`}</td></tr>`).join(''):`<tr><td colspan=8 class=muted>${pF==='pend'?'No hay pagos por verificar.':'Nada para mostrar.'}</td></tr>`}
+  $('#pTb').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b>${nA(p)?' <span class=muted>+'+nA(p)+'</span>':''}</td><td>${esc(p.documento)}</td><td>${esc(p.pago?.medio||'—')}</td><td>${esc(p.pago?.ref||'—')}</td><td>${compLink(p)}</td><td class=n>${money(p.pago?.valor||total(e,nA(p),p.asociado))}</td><td>${pagoTag(p)}</td><td>${pagoOk(p)?`<button class="btn sm ghost" data-un="${esc(p.id)}" type=button>Volver a pendiente</button>`:`<div class=ct><button class="btn sm ok" data-pv="${esc(p.id)}" type=button>Verificar</button>${contactHTML(p)}</div>`}</td></tr>`).join(''):`<tr><td colspan=8 class=muted>${pF==='pend'?'No hay pagos por verificar.':'Nada para mostrar.'}</td></tr>`}
 $('#pTb').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b)return;const p=INS.find(i=>i.id===(b.dataset.pv||b.dataset.un));if(!p)return;
   if(b.dataset.pv)pagoForm(p,false);
   if(b.dataset.un&&await ask(`¿Volver a dejar pendiente el pago de ${p.nombre}?`)){const pago={estado:'pendiente'};local(p.id,{pago});put('update','inscritos/'+p.id,{pago})}});
-function pagoForm(p,entrar){const e=ev(),t=total(e,nA(p)),pg=p.pago||{};
-  const b=modal(`<h2>${entrar?'Registrar pago y dar ingreso':'Verificar pago'}</h2><p><b>${esc(p.nombre)}</b> · Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañantes':''}</p>
+function pagoForm(p,entrar){const e=ev(),t=total(e,nA(p),p.asociado),pg=p.pago||{};
+  const b=modal(`<h2>${entrar?'Registrar pago y dar ingreso':'Verificar pago'}</h2><p><b>${esc(p.nombre)}</b> · Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</p>
   <form id=fPg style="display:grid;gap:12px" novalidate><div class=g2><label>Medio de pago<select name=medio>${MEDIOS.map(m=>`<option ${(pg.medio||'PSE')===m?'selected':''}>${m}</option>`).join('')}</select></label><label>Valor recibido<input type=number name=valor value="${esc(pg.valor||t)}" inputmode=numeric></label></div>
   <label>Referencia, N.º de recibo o comprobante<input name=ref value="${esc(pg.ref)}"></label>
   ${AS?`<label>Foto o PDF del comprobante${pg.comp?' (ya tiene uno: '+compLink(p)+')':''}<input type=file name=comp accept="image/*,application/pdf"></label>`:pg.comp?'<p>Comprobante: '+compLink(p)+'</p>':''}
@@ -608,6 +661,12 @@ function setModo(m){modo=m;LS.set('modo',m);$$('#modoSeg button').forEach(b=>b.c
   const sc=$('#scan');sc.inputMode=m==='lector'?'none':m==='manual'?'numeric':'text';$('#numKb').textContent=sc.inputMode==='numeric'?'Teclado normal':'Teclado numérico';
   sc.placeholder=m==='lector'?'Esperando el lector de QR…':'Documento, código o nombre';lect();if(m!=='camara')sc.focus({preventScroll:true})}
 $('#modoSeg').onclick=x=>{const b=x.target.closest('button');if(b)setModo(b.dataset.m)};
+let acc=LS.get('acc','ingreso');const kitOn=()=>acc==='kit'&&!!ev()?.kitNombre;
+$('#accSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;acc=b.dataset.a;LS.set('acc',acc);last=null;rPuerta();if(modo!=='camara')$('#scan').focus()};
+const kitsDe=p=>1+(ev()?.kitAcomp?(p.ingreso?.acompIn??nA(p)):0);
+function accion(p){if(!p)return;if(kitOn())return entregar(p);checkin(p)}
+function entregar(p,forzar){if(p.kit)return show({t:'kya',id:p.id});if(!p.ingreso&&!forzar)return show({t:'kno',id:p.id});
+  const k={n:kitsDe(p),hora:new Date().toISOString(),por:me,punto:$('#punto').value.trim()||'Puerta 1'};local(p.id,{kit:k});put('update','inscritos/'+p.id,{kit:k});show({t:'kok',id:p.id})}
 function lect(){const e=$('#lectorEstado'),on=document.activeElement===$('#scan');e.className='lect '+(on?'on':'off');e.textContent=on?'Listo para escanear':'Lector en pausa: toca aquí para activarlo'}
 $('#lectorEstado').onclick=()=>$('#scan').focus();
 function keepFocus(){if(view!=='puerta'||modo!=='lector'||!$('#modal').hidden)return;const a=document.activeElement;if(a&&a!==$('#scan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;if(a&&a.closest&&a.closest('details'))return;$('#scan').focus({preventScroll:true});lect()}
@@ -621,30 +680,38 @@ function buscar(q){q=String(q||'').trim();if(!q)return;if(!insOk&&!INS.length){t
   const up=q.toUpperCase().replace(/[^A-Z0-9]/g,'');let p=INS.find(x=>x.codigo===up);
   if(!p&&/^[\d.\s-]+$/.test(q)){const d=digits(q);p=INS.find(x=>digits(x.documento)===d);
     if(!p){const h=INS.find(x=>(x.acomp||[]).some(a=>digits(a.documento)===d));
-      if(h&&h.ingreso&&(h.ingreso.acompIn??nA(h))<nA(h)){const patch={ingreso:{acompIn:(h.ingreso.acompIn??nA(h))+1}};local(h.id,patch);put('update','inscritos/'+h.id,patch);return show({t:'ok',id:h.id})}
+      if(!kitOn()&&h&&h.ingreso&&(h.ingreso.acompIn??nA(h))<nA(h)){const patch={ingreso:{acompIn:(h.ingreso.acompIn??nA(h))+1}};local(h.id,patch);put('update','inscritos/'+h.id,patch);return show({t:'ok',id:h.id})}
       p=h}
     if(!p)return show({t:'no',q,doc:d})}
   if(!p){const n=norm(q),m=INS.filter(x=>norm(x.nombre).includes(n)||(x.acomp||[]).some(a=>norm(a.nombre).includes(n)));
     if(m.length===1)p=m[0];else if(m.length>1)return show({t:'lista',ids:m.slice(0,10).map(x=>x.id),q,more:m.length-10});else return show({t:'no',q,nombre:/\d/.test(q)?'':q,doc:/^\d+$/.test(up)?up:''})}
-  checkin(p)}
+  accion(p)}
 function checkin(p){if(!p)return;if(p.ingreso)return show({t:'ya',id:p.id});if(!pagoOk(p))return show({t:'pend',id:p.id});darIngreso(p)}
 function darIngreso(p,extra){const ing={hora:new Date().toISOString(),por:me,acompIn:nA(p),punto:$('#punto').value.trim()||'Puerta 1'};const patch={ingreso:ing,...(extra||{})};local(p.id,patch);put('update','inscritos/'+p.id,patch);show({t:'ok',id:p.id})}
-function show(r){last={...r,n:Date.now()};beep(r.t==='ok'?'ok':r.t==='pend'||r.t==='lista'?'warn':'bad');rRes(true)}
+function show(r){last={...r,n:Date.now()};beep(r.t==='ok'||r.t==='kok'?'ok':r.t==='pend'||r.t==='lista'||r.t==='kno'?'warn':'bad');rRes(true)}
 function rRes(nuevo){const el=$('#res');const r=last;
-  if(!r){el.innerHTML=`<div class="card c-idle"><p class=dt>Listo para escanear.</p><p>Entra por el QR, el documento (también el de un acompañante), el código de 6 letras o parte del nombre.</p></div>`;return}
+  if(!r){el.innerHTML=`<div class="card c-idle">${kitOn()?'<p class=dt>Modo entrega de '+esc(ev().kitNombre)+': cada escaneo entrega y queda registrado.</p>':'<p class=dt>Listo para escanear.</p>'}<p>Entra por el QR, el documento (también el de un acompañante), el código de 6 letras o parte del nombre.</p></div>`;return}
   const p=r.id&&INS.find(x=>x.id===r.id),e=ev(),cls=nuevo?' new':'';
   if(r.id&&!p){el.innerHTML='';return}
   if(r.t==='ok'){const ai=p.ingreso?.acompIn??nA(p);
     el.innerHTML=`<div class="card c-ok${cls}"><div class=st>Puede ingresar</div><div class=nm>${esc(p.nombre)}</div>
-    <div class=dt>${nA(p)?`Entra con <b>${ai}</b> de ${nA(p)} acompañante${nA(p)>1?'s':''}${(p.acomp||[]).some(a=>a.nombre)?': '+esc(p.acomp.map(a=>a.nombre).filter(Boolean).join(', ')):''}`:'Sin acompañantes'} · ${pagoTag(p)}</div>
+    <div class=dt>${nA(p)?`Entra con <b>${ai}</b> de ${nA(p)} acompañante${nA(p)>1?'s':''}${(p.acomp||[]).some(a=>a.nombre)?': '+esc(p.acomp.map(a=>a.nombre).filter(Boolean).join(', ')):''}`:'Sin acompañantes'} · ${pagoTag(p)}${p.asociado?' · Asociado':''}</div>
     <div class=row>${nA(p)?`<div class=step><button class=btn data-ai=-1 type=button aria-label="Uno menos">−</button><output>${ai}</output><button class=btn data-ai=1 type=button aria-label="Uno más">+</button></div>`:''}<button class="btn ghost" data-undo type=button>Deshacer ingreso</button></div>
     <small class=muted>Registrado ${esc(hora(p.ingreso?.hora))} en ${esc(p.ingreso?.punto||'')}</small></div>`}
   else if(r.t==='ya'){el.innerHTML=`<div class="card c-bad${cls}"><div class=st>Ya ingresó</div><div class=nm>${esc(p.nombre)}</div>
-    <div class=dt>Entró a las <b>${esc(hora(p.ingreso.hora))}</b> por ${esc(p.ingreso.punto||'—')}${p.ingreso.por?', registrado por <span data-uid="'+esc(p.ingreso.por)+'">otra persona del equipo</span>':''}${nA(p)?' · con '+esc(p.ingreso.acompIn??nA(p))+' acompañantes':''}.</div>
+    <div class=dt>Entró a las <b>${esc(hora(p.ingreso.hora))}</b> por ${esc(p.ingreso.punto||'—')}${p.ingreso.por?', registrado por <span data-uid="'+esc(p.ingreso.por)+'">otra persona del equipo</span>':''}${nA(p)?' · con '+esc(p.ingreso.acompIn??nA(p))+' acompañante'+((p.ingreso.acompIn??nA(p))===1?'':'s'):''}.</div>
     <p>Este código o documento ya se usó. Verifica la identidad antes de dejar pasar.</p><div class=row>${contactHTML(p)}<button class="btn ghost" data-undo type=button>Anular el ingreso anterior</button></div></div>`}
-  else if(r.t==='pend'){const t=total(e,nA(p));el.innerHTML=`<div class="card c-warn${cls}"><div class=st>Pago pendiente</div><div class=nm>${esc(p.nombre)}</div>
+  else if(r.t==='pend'){const t=total(e,nA(p),p.asociado);el.innerHTML=`<div class="card c-warn${cls}"><div class=st>Pago pendiente</div><div class=nm>${esc(p.nombre)}</div>
     <div class=dt>Debe <b>${money(t)}</b>${nA(p)?' (incluye '+nA(p)+' acompañante'+(nA(p)>1?'s':'')+')':''}${p.pago?.medio?' · dijo que pagó por '+esc(p.pago.medio)+(p.pago.comp?' ('+compLink(p)+')':'')+(p.pago.ref?' ref. '+esc(p.pago.ref):''):''}.</div>
     <p>Pásalo a la fila de novedades o registra el pago aquí mismo (ventanilla, PSE, Davivienda, Banco de Bogotá o Susuerte).</p><div class=row>${contactHTML(p)}<button class="btn ok" data-pay type=button>Registrar pago y dar ingreso</button></div></div>`}
+  else if(r.t==='kok'){const n=p.kit?.n||1;el.innerHTML=`<div class="card c-ok${cls}"><div class=st>${esc(e.kitNombre||'Kit')}: entregar ${n}</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>${n>1?'Titular y '+(n-1)+' acompañante'+(n>2?'s':''):'Solo el titular'}${p.ingreso?'':' · no tenía ingreso registrado'}</div>
+    <div class=row><button class="btn ghost" data-kundo type=button>Deshacer entrega</button></div><small class=muted>Entregado ${esc(hora(p.kit?.hora))} en ${esc(p.kit?.punto||'')}</small></div>`}
+  else if(r.t==='kya'){if(!p.kit){el.innerHTML='';return}el.innerHTML=`<div class="card c-bad${cls}"><div class=st>Ya recibió ${esc(e.kitNombre||'kit')}</div><div class=nm>${esc(p.nombre)}</div>
+    <div class=dt>Se le entregaron <b>${esc(p.kit.n)}</b> a las <b>${esc(hora(p.kit.hora))}</b> en ${esc(p.kit.punto||'—')}${p.kit.por?', por <span data-uid="'+esc(p.kit.por)+'">otra persona del equipo</span>':''}.</div>
+    <p>No entregues otra vez. Si fue un error, anula la entrega anterior.</p><div class=row><button class="btn ghost" data-kundo type=button>Anular la entrega anterior</button></div></div>`}
+  else if(r.t==='kno'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No ha registrado ingreso</div><div class=nm>${esc(p.nombre)}</div>
+    <p>Está inscrito, pero no aparece que haya entrado al evento.</p><div class=row><button class="btn pri" data-kin type=button>Registrar ingreso y entregar</button><button class=btn data-kforce type=button>Entregar de todas formas</button></div></div>`}
   else if(r.t==='nolee'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No se leyó el QR</div><p class=dt>Vuelve a tomar la foto más cerca, con el QR completo y sin reflejos, o pide a la persona subir el brillo del celular. También puedes escribir su documento.</p></div>`}
   else if(r.t==='no'){el.innerHTML=`<div class="card c-bad${cls}"><div class=st>No está inscrito</div><div class=nm>“${esc(r.q)}”</div>
     <p>No aparece en este evento (${esc(e.nombre)}). Revisa que sea el evento correcto o inscríbelo aquí.</p><div class=row><button class="btn pri" data-new type=button>Inscribir en la puerta</button></div></div>`}
@@ -652,9 +719,12 @@ function rRes(nuevo){const el=$('#res');const r=last;
     <div class=pick>${l.map(x=>`<button class=btn data-pk="${esc(x.id)}" type=button><span><b>${esc(x.nombre)}</b> · Doc. ${esc(x.documento)}${nA(x)?' · +'+nA(x):''}${x.ingreso?' · ya ingresó':''}</span></button>`).join('')}</div>${r.more>0?'<small class=muted>Escribe más letras para ver los demás.</small>':''}</div>`}
   fillNames()}
 $('#res').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b||!last)return;const p=INS.find(i=>i.id===last.id);
-  if(b.dataset.pk)return checkin(INS.find(i=>i.id===b.dataset.pk));
+  if(b.dataset.pk)return accion(INS.find(i=>i.id===b.dataset.pk));
   if(b.dataset.ai&&p?.ingreso){const v=Math.max(0,Math.min(nA(p),(p.ingreso.acompIn??nA(p))+Number(b.dataset.ai)));const patch={ingreso:{acompIn:v}};local(p.id,patch);put('update','inscritos/'+p.id,patch);return}
   if(b.dataset.undo!==undefined&&p&&await ask(`¿Anular el ingreso de ${p.nombre}? Quedará como que no ha entrado.`,'Anular')){local(p.id,{ingreso:null});put('update','inscritos/'+p.id,{ingreso:null});last=null;rRes();toast('Ingreso anulado.')}
+  if(b.dataset.kundo!==undefined&&p&&await ask(`¿Anular la entrega a ${p.nombre}? Quedará como que no ha recibido.`,'Anular')){local(p.id,{kit:null});put('update','inscritos/'+p.id,{kit:null});last=null;rRes();toast('Entrega anulada.');return}
+  if(b.dataset.kforce!==undefined&&p)return entregar(p,true);
+  if(b.dataset.kin!==undefined&&p){checkin(p);const q=INS.find(i=>i.id===p.id);if(q?.ingreso)entregar(q);return}
   if(b.dataset.pay!==undefined&&p)pagoForm(p,true);
   if(b.dataset.new!==undefined){fromDoor={doc:last.doc||'',nombre:last.nombre||''};editId=null;$('#fIns').innerHTML='';location.hash='inscribir'}});
 $('#qrPhoto').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f)return;if(typeof jsQR!=='function'){toast('No cargó el lector de fotos. Escribe el documento.');return}
@@ -664,8 +734,8 @@ $('#qrPhoto').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(
       const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'attemptBoth'});if(r&&r.data){txt=r.data;break}if(k===1)break}
     if(txt)buscar(txt);else{beep('bad');show({t:'nolee'})}}catch{toast('No se pudo leer la foto.')}
   st.classList.remove('busy')};
-function rPuerta(){const e=ev();if(!e)return;const inn=INS.filter(p=>p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
-  $('#doorCount').innerHTML=`<b>${pin}</b> de ${per} personas adentro <span class=muted>· ${inn.length} de ${INS.length} inscritos</span>`;
+function rPuerta(){const e=ev();if(!e)return;$('#accSeg').hidden=!e.kitNombre;if(e.kitNombre){$('#accKit').textContent='Entregar '+e.kitNombre;$$('#accSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===(kitOn()?'kit':'ingreso')))}const inn=INS.filter(p=>p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
+  $('#doorCount').innerHTML=`<b>${pin}</b> de ${per} personas adentro <span class=muted>· ${inn.length} de ${INS.length} inscritos${e.kitNombre?' · '+esc(e.kitNombre)+' entregados: '+INS.reduce((s,p)=>s+(p.kit?.n||0),0):''}</span>`;
   const u=[...inn].sort((a,b)=>b.ingreso.hora.localeCompare(a.ingreso.hora)).slice(0,8);
   $('#ult').innerHTML=u.length?u.map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>${nA(p)?'+'+esc(p.ingreso.acompIn??nA(p))+' acomp. · ':''}${esc(p.ingreso.punto||'')}</small></div><span class=muted>${esc(hora(p.ingreso.hora))}</span></div>`).join(''):'<p class=muted>Aún no ha entrado nadie.</p>';
   rRes()}
@@ -677,7 +747,7 @@ function bars(el,rows){const mx=Math.max(1,...rows.map(r=>r[1]));el.innerHTML=ro
 function rAsis(){const e=ev();if(!e)return;$('#aTit').textContent='Asistencia';$('#aSub').textContent=e.nombre+' · '+fechaTxt(e.fecha);
   const inn=INS.filter(p=>p.ingreso),no=INS.filter(p=>!p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
   const pct=INS.length?Math.round(inn.length/INS.length*100):0,pta=INS.filter(p=>p.origen==='puerta').length;
-  $('#aKpi').innerHTML=`<div class=kpi><span>Inscritos</span><b>${INS.length}</b><small>${per} personas con acompañantes</small></div><div class=kpi><span>Asistieron</span><b>${inn.length}</b><small>${pct}% de los inscritos · ${pin} personas en total</small></div><div class=kpi><span>No asistieron</span><b>${no.length}</b><small>${100-pct||0}% de los inscritos</small></div><div class=kpi><span>Inscritos en la puerta</span><b>${pta}</b><small>no estaban en la lista</small></div>`;
+  $('#aKpi').innerHTML=`<div class=kpi><span>Inscritos</span><b>${INS.length}</b><small>${per} personas con acompañantes</small></div><div class=kpi><span>Asistieron</span><b>${inn.length}</b><small>${pct}% de los inscritos · ${pin} personas en total</small></div><div class=kpi><span>No asistieron</span><b>${no.length}</b><small>${100-pct||0}% de los inscritos</small></div><div class=kpi><span>Inscritos en la puerta</span><b>${pta}</b><small>no estaban en la lista</small></div>${e.kitNombre?`<div class=kpi><span>${esc(e.kitNombre)}: entregados</span><b>${INS.reduce((s,p)=>s+(p.kit?.n||0),0)}</b><small>a ${INS.filter(p=>p.kit).length} inscritos</small></div>`:''}`;
   const slots={};for(const p of inn){const d=new Date(p.ingreso.hora);d.setMinutes(Math.floor(d.getMinutes()/15)*15,0,0);const k=d.getTime();slots[k]=(slots[k]||0)+1+(p.ingreso.acompIn??nA(p))}
   bars($('#aBars'),Object.keys(slots).map(Number).sort((a,b)=>a-b).map(k=>[new Date(k).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'}),slots[k]]));
   const pts={};for(const p of inn){const k=p.ingreso.punto||'—';pts[k]=(pts[k]||0)+1+(p.ingreso.acompIn??nA(p))}bars($('#aPts'),Object.entries(pts).sort((a,b)=>b[1]-a[1]));
@@ -687,16 +757,16 @@ function rAsis(){const e=ev();if(!e)return;$('#aTit').textContent='Asistencia';$
 $('#v-asistencia').addEventListener('click',x=>{const b=x.target.closest('[data-x]');if(!b)return;const e=ev(),k=b.dataset.x;
   const l=k==='si'?INS.filter(p=>p.ingreso):k==='no'?INS.filter(p=>!p.ingreso):INS;
   exportar(`${e.nombre} ${e.fecha} - ${k==='si'?'asistentes':k==='no'?'no asistentes':'completo'}`,'Asistencia',filas(e,l),k==='todo'?[['Resumen',resumen(e)]]:null)});
-function resumen(e){const inn=INS.filter(p=>p.ingreso),cp=INS.filter(p=>total(e,nA(p))>0),ver=cp.filter(p=>p.pago?.estado==='verificado'),pen=cp.filter(p=>!pagoOk(p)),pts={};
+function resumen(e){const inn=INS.filter(p=>p.ingreso),cp=INS.filter(p=>total(e,nA(p),p.asociado)>0),ver=cp.filter(p=>p.pago?.estado==='verificado'),pen=cp.filter(p=>!pagoOk(p)),pts={};
   for(const p of inn){const k=p.ingreso.punto||'—';pts[k]=(pts[k]||0)+1+(p.ingreso.acompIn??nA(p))}
   return[['Evento',e.nombre],['Fecha',fechaTxt(e.fecha)+(e.hora?' '+e.hora:'')],['Lugar',e.lugar||''],['Valor por persona',e.valor||0],['Valor por acompañante',e.valorAcomp||0],['Cupo',e.cupo||'Sin límite'],[],
     ['Inscritos (titulares)',INS.length],['Personas con acompañantes',INS.reduce((s,p)=>s+1+nA(p),0)],['Asistieron (titulares)',inn.length],['Personas que entraron',inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0)],
     ['No asistieron',INS.length-inn.length],['% de asistencia',INS.length?Math.round(inn.length/INS.length*100)+'%':'0%'],['Inscritos en la puerta',INS.filter(p=>p.origen==='puerta').length],[],
-    ['Pagos verificados',ver.length],['Recaudo verificado',ver.reduce((s,p)=>s+(Number(p.pago?.valor)||0),0)],['Pagos pendientes',pen.length],['Valor pendiente',pen.reduce((s,p)=>s+total(e,nA(p)),0)],['Cortesías',cp.filter(p=>p.pago?.estado==='cortesia').length],[],
-    ['Ingresos por punto',''],...Object.entries(pts),[],['Generado',new Date().toLocaleString('es-CO')]]}
+    ['Pagos verificados',ver.length],['Recaudo verificado',ver.reduce((s,p)=>s+(Number(p.pago?.valor)||0),0)],['Pagos pendientes',pen.length],['Valor pendiente',pen.reduce((s,p)=>s+total(e,nA(p),p.asociado),0)],['Cortesías',cp.filter(p=>p.pago?.estado==='cortesia').length],[],
+    ...(e.kitNombre?[[e.kitNombre+': entregados',INS.reduce((s,p)=>s+(p.kit?.n||0),0)],[]]:[]),['Asociados inscritos',INS.filter(p=>p.asociado).length],[],['Ingresos por punto',''],...Object.entries(pts),[],['Generado',new Date().toLocaleString('es-CO')]]}
 const PLAB={no_aplica:'Gratis',pendiente:'Pendiente',verificado:'Verificado',cortesia:'Cortesía'};
-function filas(e,l){const C=e.campos||[];return[['Código','Nombre','Documento','Celular','Correo',...C.map(c=>c.label),'Acompañantes inscritos','Nombres de acompañantes','Documentos de acompañantes','Total a pagar','Estado del pago','Medio de pago','Referencia','Valor pagado','Asistió','Hora de ingreso','Acompañantes que ingresaron','Punto de ingreso','Cómo se inscribió','Fecha de inscripción'],
-  ...l.map(p=>[p.codigo,p.nombre,p.documento,p.celular,p.correo,...C.map(c=>p.extra?.[c.id]||''),nA(p),(p.acomp||[]).map(a=>a.nombre).join(', '),(p.acomp||[]).map(a=>a.documento).join(', '),total(e,nA(p)),PLAB[p.pago?.estado]||'Pendiente',p.pago?.medio||'',p.pago?.ref||'',p.pago?.estado==='verificado'?(p.pago.valor||0):0,p.ingreso?'Sí':'No',p.ingreso?new Date(p.ingreso.hora).toLocaleString('es-CO'):'',p.ingreso?(p.ingreso.acompIn??nA(p)):'',p.ingreso?.punto||'',p.origen==='puerta'?'En la puerta':p.origen==='importado'?'Importado':'Inscripción',p.creado?new Date(p.creado).toLocaleString('es-CO'):''])]}
+function filas(e,l){const C=e.campos||[];return[['Código','Nombre','Documento','Celular','Correo',...C.map(c=>c.label),'Acompañantes inscritos','Nombres de acompañantes','Documentos de acompañantes','Total a pagar','Estado del pago','Medio de pago','Referencia','Valor pagado','Asistió','Hora de ingreso','Acompañantes que ingresaron','Punto de ingreso','Cómo se inscribió','Fecha de inscripción','Asociado','Autorización de datos',...(e.kitNombre?[e.kitNombre+': cantidad entregada','Hora de entrega']:[])],
+  ...l.map(p=>[p.codigo,p.nombre,p.documento,p.celular,p.correo,...C.map(c=>p.extra?.[c.id]||''),nA(p),(p.acomp||[]).map(a=>a.nombre).join(', '),(p.acomp||[]).map(a=>a.documento).join(', '),total(e,nA(p),p.asociado),PLAB[p.pago?.estado]||'Pendiente',p.pago?.medio||'',p.pago?.ref||'',p.pago?.estado==='verificado'?(p.pago.valor||0):0,p.ingreso?'Sí':'No',p.ingreso?new Date(p.ingreso.hora).toLocaleString('es-CO'):'',p.ingreso?(p.ingreso.acompIn??nA(p)):'',p.ingreso?.punto||'',p.origen==='puerta'?'En la puerta':p.origen==='importado'?'Importado':'Inscripción',p.creado?new Date(p.creado).toLocaleString('es-CO'):'',p.asociado?'Sí':'No',p.autoriza?(p.autoriza.via==='importado'?'Externa (importado) ':'Sí, ')+new Date(p.autoriza.fecha).toLocaleDateString('es-CO'):'No',...(e.kitNombre?[p.kit?p.kit.n:0,p.kit?new Date(p.kit.hora).toLocaleString('es-CO'):'']:[])])]}
 
 /* ---------- comprobantes ---------- */
 const compLink=p=>p.pago?.comp&&/^[A-Za-z0-9_-]{8,64}$/.test(p.pago.comp)?`<a href="/_blob/${p.pago.comp}" target=_blank rel=noopener>Ver comprobante</a>`:'—';
@@ -709,11 +779,11 @@ async function subirComp(id,f){if(!AS){toast('Tu acceso no permite subir archivo
   catch(e){toast(e?.code==='too_large'?'El archivo es muy pesado (máximo 20 MB).':e?.code==='unsupported_type'?'Sube una foto o un PDF.':'No se pudo subir el comprobante.')}}
 
 /* ---------- recordatorio de pagos ---------- */
-function msgPago(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Te recordamos que tu pago de ${money(total(e,nA(p)))} para ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}) está pendiente.\n\n${PAGO_INFO}\n\nCuando pagues, responde este mensaje con el comprobante para dejarlo verificado y entrar por la fila rápida. Tu código de ingreso es ${p.codigo}.\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
-function msgPagoCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu pago de ${money(total(e,nA(p)))} para ${e.nombre} esta pendiente. Paga por PSE: ${PSE_URL} o en ventanilla, Davivienda 086000688944, Banco de Bogota 281-03936-2 o Susuerte. Envia el comprobante.`}
+function msgPago(p){const e=ev();return`Hola ${p.nombre.split(' ')[0]}. Te recordamos que tu pago de ${money(total(e,nA(p),p.asociado))} para ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}) está pendiente.\n\n${PAGO_INFO}\n\nCuando pagues, responde este mensaje con el comprobante para dejarlo verificado y entrar por la fila rápida. Tu código de ingreso es ${p.codigo}.\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msgPagoCorto(p){const e=ev();return`COOCALPRO: ${p.nombre.split(' ')[0]}, tu pago de ${money(total(e,nA(p),p.asociado))} para ${e.nombre} esta pendiente. Paga por PSE: ${PSE_URL} o en ventanilla, Davivienda 086000688944, Banco de Bogota 281-03936-2 o Susuerte. Envia el comprobante.`}
 function recordarMasivo(){const e=ev();if(!e)return;const l=INS.filter(p=>!pagoOk(p)&&(digits(p.celular)||p.correo)).sort((a,b)=>(a.recordado?1:0)-(b.recordado?1:0)||norm(a.nombre).localeCompare(norm(b.nombre)));
   modal(`<h2>Recordar pagos pendientes</h2><p>${l.length?`${l.length===1?'1 persona tiene':l.length+' personas tienen'} el pago pendiente. Toca un botón por persona: se abre el recordatorio con los medios de pago y queda marcado.`:'No hay pagos pendientes con celular o correo.'}</p>
-  <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow${p.recordado?' hecho':''}"><div><b>${esc(p.nombre)}</b><small>${money(total(e,nA(p)))}${p.celular?' · '+esc(p.celular):''}${p.recordado?' · recordado '+esc(new Date(p.recordado.fecha).toLocaleDateString('es-CO')):''}</small></div>${envioHTML(p,true,'pago')}</div>`).join('')}</div>`)}
+  <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow${p.recordado?' hecho':''}"><div><b>${esc(p.nombre)}</b><small>${money(total(e,nA(p),p.asociado))}${p.celular?' · '+esc(p.celular):''}${p.recordado?' · recordado '+esc(new Date(p.recordado.fecha).toLocaleDateString('es-CO')):''}</small></div>${envioHTML(p,true,'pago')}</div>`).join('')}</div>`)}
 $('#recBtn').onclick=recordarMasivo;
 
 /* ---------- autocompletar desde la base de personas ---------- */
@@ -751,12 +821,15 @@ $('#ayudaBtn').onclick=()=>modal(`<h2>Cómo usar Ingreso a eventos</h2>
 <div class=guiaa><h3>Antes del evento</h3><ol>
 <li><b>Eventos → Nuevo evento.</b> Pon nombre, fecha, lugar, valor, cupo, acompañantes, la <b>imagen del encabezado</b> (la pieza del evento) y las preguntas propias del formulario. Para repetir un formulario usa <b>Duplicar</b>.</li>
 <li><b>Inscripción.</b> Escribe la cédula: si la persona ya vino a otro evento, sus datos se completan solos. También puedes <b>importar una lista de Excel</b> (por ejemplo, de un Formulario de Google).</li>
+<li><b>Personas → Base de asociados.</b> Carga el Excel de asociados: al escribir la cédula la app dice si es asociado activo y le aplica el <b>valor para asociados</b> del evento.</li>
+<li><b>Autorización de datos.</b> Toda inscripción exige marcar la autorización de tratamiento de datos (Ley 1581 de 2012). Queda guardada con fecha.</li>
 <li><b>Enviar códigos pendientes.</b> Manda a cada persona su código por WhatsApp, mensaje de texto o correo.</li>
 <li><b>Pagos.</b> Revisa comprobantes, sube la foto y marca <b>Verificar</b>. Usa <b>Recordar pagos pendientes</b> para cobrar a quien falta.</li></ol>
 <h3>El día del evento</h3><ol>
 <li>Abre <b>Puerta</b> con internet 10 minutos antes, en cada celular o computador de ingreso, y ponle nombre (Puerta 1, Puerta 2).</li>
 <li>Elige cómo escanear: <b>Lector de QR</b>, <b>Cámara del celular</b> o <b>Documento o nombre</b>. Verde: pasa. Ámbar: debe el pago. Rojo: ya entró o no está inscrito.</li>
-<li>Haz dos filas: rápida (QR y pago al día) y novedades (pagos, inscripción en la puerta).</li></ol>
+<li>Haz dos filas: rápida (QR y pago al día) y novedades (pagos, inscripción en la puerta).</li>
+<li><b>Entrega de kits o refrigerios:</b> en el evento escribe qué se entrega. En Puerta elige <b>Entregar</b>: cada escaneo entrega y queda registrado; si alguien vuelve, sale en rojo.</li></ol>
 <h3>Después del evento</h3><ol>
 <li><b>Asistencia</b>: quién vino y quién no, llegadas por hora y por puerta. Descarga el <b>Excel completo</b> (trae una hoja de resumen).</li>
 <li><b>Personas</b>: la base de todos los eventos, con cuántas veces ha asistido cada quien.</li>
@@ -789,9 +862,10 @@ $('#imp').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||
     nuevos.push({nombre:(g(m.nom)+' '+g(m.ape)).trim(),documento:d,celular:g(m.cel),correo:g(m.mail),extra})}
   const b=modal(`<h2>Importar lista</h2><p>${rows.length-1} filas en el archivo. <b>${nuevos.length}</b> personas nuevas; las que ya estaban inscritas o no tienen documento se omiten.</p>
     <p class=muted>Columnas reconocidas: Nombre${m.ape>=0?' + Apellidos':''}, Documento${m.cel>=0?', Celular':''}${m.mail>=0?', Correo':''}${cm.filter(c=>c[1]>=0).length?', '+cm.filter(c=>c[1]>=0).length+' preguntas del evento':''}.${total(e,0)>0?' El pago quedará pendiente; verifícalo luego en Pagos.':''}</p>
+    <p class=muted style="font-size:14px">Importa solo personas que ya autorizaron el tratamiento de sus datos (por ejemplo, con una casilla en el Formulario de Google). Quedan marcadas con “autorización externa”.</p>
     <div class=row><button class="btn pri" id=goImp type=button ${nuevos.length?'':'disabled'}>Importar ${nuevos.length}</button></div><p id=impSt class=muted></p>`);
-  b.querySelector('#goImp').onclick=async y=>{y.target.disabled=true;const st=b.querySelector('#impSt');let n=0;
-    for(const d of nuevos){const id=db.collection('inscritos').doc().id,t=total(e,0);const rec={eventoId:e.id,codigo:codigo(),...d,docN:digits(d.documento),acomp:[],pago:t>0?{estado:'pendiente',valor:t}:{estado:'no_aplica',valor:0},ingreso:null,origen:'importado',creado:new Date().toISOString(),creadoPor:me};
+  b.querySelector('#goImp').onclick=async y=>{y.target.disabled=true;const cA=campoAso(e);const st=b.querySelector('#impSt');let n=0;
+    for(const d of nuevos){const id=db.collection('inscritos').doc().id,aso=asoEstado(d.documento)?.ok??(cA?d.extra?.[cA.id]==='Sí':false),t=total(e,0,aso);const rec={eventoId:e.id,codigo:codigo(),...d,asociado:aso,autoriza:{fecha:new Date().toISOString(),por:me,via:'importado'},docN:digits(d.documento),acomp:[],pago:t>0?{estado:'pendiente',valor:t}:{estado:'no_aplica',valor:0},ingreso:null,origen:'importado',creado:new Date().toISOString(),creadoPor:me};
       INS.push({id,...rec});if(!await put('set','inscritos/'+id,rec))break;n++;st.textContent=`Importando… ${n} de ${nuevos.length}`;await new Promise(r=>setTimeout(r,120))}
     st.textContent=`Listo: ${n} personas importadas.`;render()}};
 function parseCSV(t){t=t.replace(/^﻿/,'');const h=t.split(/\r?\n/)[0],sep=[';',',','\t'].sort((a,b)=>h.split(b).length-h.split(a).length)[0];const R=[];let r=[],f='',q=false;
