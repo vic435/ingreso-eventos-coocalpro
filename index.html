@@ -63,6 +63,7 @@ fieldset{border:1px solid var(--line);border-radius:6px;padding:12px 14px;displa
 .asomsg{margin:-4px 0 0;font-size:14px;color:var(--mut)}.asomsg.ok{color:var(--ok);font-weight:700}.asomsg.warn{color:#a15c00;font-weight:700}
 .hd{align-items:flex-start;line-height:1.35}.hd small{display:block;color:var(--mut);font-size:13px;margin-top:4px;font-weight:400}
 .acc button{min-height:46px;font-size:15px}
+.qrbig{display:grid;justify-items:center;gap:8px;text-align:center}.qrbig svg{width:min(72vh,86vw);height:auto;background:#fff;padding:8px;border-radius:8px}.qrbig b{font-size:34px;letter-spacing:3px}
 .tk{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;position:relative}
 .tk.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .tkm{padding:18px 20px;display:grid;gap:4px}.date{font-weight:700;color:var(--acc2);font-size:14px}.meta{font-size:14px;color:var(--mut)}
@@ -693,11 +694,12 @@ function showQR(p){if(!p)return;const e=ev();
   const b=modal(`${evImgHTML(e,'evban')}<div class=qrbox><div class=qr>${qrSvg(p.codigo)}</div><div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)}</span><h2>${esc(p.nombre)}</h2><span class=code>${esc(p.codigo)}</span><span>Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div></div>
   ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p),p.asociado))}</b>${medHTML()}</div>`}
   <h3 style="font-size:18px">Enviar el código</h3>${envioHTML(p)}
-  <div class=row>${DL?'<button class="btn pri" id=qDl type=button>Descargar imagen del QR</button>':''}<button class=btn id=qCp type=button>Copiar mensaje</button></div>
+  <div class=row>${DL?'<button class="btn pri" id=qDl type=button>Descargar imagen del QR</button>':''}<button class=btn id=qCp type=button>Copiar mensaje</button><button class=btn id=qBig type=button>Ver QR en grande</button></div>
   ${p.enviado?`<small class=muted>Último envío: ${esc(p.enviado.via)}, ${esc(new Date(p.enviado.fecha).toLocaleString('es-CO'))}</small>`:''}
   <p class=muted style="font-size:14px">WhatsApp, el mensaje de texto y el correo se abren con el mensaje ya escrito: solo hay que darle Enviar. Por WhatsApp también puedes adjuntar la imagen del QR descargada. Si no la trae, en la puerta basta con su documento o el código.</p>`);
   b.querySelector('#qCp').onclick=async()=>{try{await navigator.clipboard.writeText(msg(p));toast('Mensaje copiado.')}catch{toast('No se pudo copiar.')}};
-  const d=b.querySelector('#qDl');if(d)d.onclick=()=>qrPng(p,true)}
+  const d=b.querySelector('#qDl');if(d)d.onclick=()=>qrPng(p,true);
+  b.querySelector('#qBig').onclick=()=>{modal(`<div class=qrbig>${qrSvg(p.codigo)}<b>${esc(p.codigo)}</b><span>${esc(p.nombre)}</span></div>`);onClose=()=>showQR(p)}}
 function envioMasivo(){const l=INS.filter(p=>!p.enviado&&(digits(p.celular)||p.correo)).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre))),sin=INS.filter(p=>!digits(p.celular)&&!p.correo).length;
   modal(`<h2>Enviar códigos pendientes</h2><p>${l.length?`${l.length===1?'1 persona aún no ha':l.length+' personas aún no han'} recibido su código. Toca un botón por persona: se abre el mensaje listo y queda marcada como enviada.`:'Todas las personas con celular o correo ya recibieron su código.'}${sin?` ${sin===1?'1 persona no tiene':sin+' personas no tienen'} celular ni correo.`:''}</p>
   <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow"><div><b>${esc(p.nombre)}</b><small>${esc(p.celular||'')}${p.correo?' · '+esc(p.correo):''}</small></div>${envioHTML(p,true)}</div>`).join('')}</div>`)}
@@ -794,7 +796,7 @@ function rRes(nuevo){const el=$('#res');const r=last;
     <p>No entregues otra vez. Si fue un error, anula la entrega anterior.</p><div class=row><button class="btn ghost" data-kundo type=button>Anular la entrega anterior</button></div></div>`}
   else if(r.t==='kno'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No ha registrado ingreso</div><div class=nm>${esc(p.nombre)}</div>
     <p>Está inscrito, pero no aparece que haya entrado al evento.</p><div class=row><button class="btn pri" data-kin type=button>Registrar ingreso y entregar</button><button class=btn data-kforce type=button>Entregar de todas formas</button></div></div>`}
-  else if(r.t==='nolee'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No se leyó el QR</div><p class=dt>Vuelve a tomar la foto más cerca, con el QR completo y sin reflejos, o pide a la persona subir el brillo del celular. También puedes escribir su documento.</p></div>`}
+  else if(r.t==='nolee'){el.innerHTML=`<div class="card c-warn${cls}"><div class=st>No se leyó el QR</div><p class=dt>Vuelve a tomar la foto: que el QR se vea completo y ocupe buena parte de la foto, enfocado y sin reflejos. Si el QR está en una pantalla, inclina un poco el celular para quitar el reflejo. También puedes escribir su documento.</p></div>`}
   else if(r.t==='no'){el.innerHTML=`<div class="card c-bad${cls}"><div class=st>No está inscrito</div><div class=nm>“${esc(r.q)}”</div>
     <p>No aparece en este evento (${esc(e.nombre)}). Revisa que sea el evento correcto o inscríbelo aquí.</p><div class=row><button class="btn pri" data-new type=button>Inscribir en la puerta</button></div></div>`}
   else if(r.t==='lista'){const l=r.ids.map(i=>INS.find(x=>x.id===i)).filter(Boolean);el.innerHTML=`<div class="card c-list${cls}"><div class=dt>${l.length+Math.max(0,r.more)} personas coinciden con “${esc(r.q)}”. Elige:</div>
@@ -809,13 +811,27 @@ $('#res').addEventListener('click',async x=>{const b=x.target.closest('button');
   if(b.dataset.kin!==undefined&&p){checkin(p);const q=INS.find(i=>i.id===p.id);if(q?.ingreso)entregar(q);return}
   if(b.dataset.pay!==undefined&&p)pagoForm(p,true);
   if(b.dataset.new!==undefined){fromDoor={doc:last.doc||'',nombre:last.nombre||''};editId=null;$('#fIns').innerHTML='';location.hash='inscribir'}});
-$('#qrPhoto').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f)return;if(typeof jsQR!=='function'){toast('No cargó el lector de fotos. Escribe el documento.');return}
+$('#qrPhoto').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f)return;
   const st=$('#camBtn');st.classList.add('busy');
-  try{const bm=await createImageBitmap(f);let txt=null;
-    for(const mx of [900,1500,2400]){const k=Math.min(1,mx/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0,c.width,c.height);
-      const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'attemptBoth'});if(r&&r.data){txt=r.data;break}if(k===1)break}
-    if(txt)buscar(txt);else{beep('bad');show({t:'nolee'})}}catch{toast('No se pudo leer la foto.')}
+  try{const txt=await leerQR(f);if(txt)buscar(txt);else{beep('bad');show({t:'nolee'})}}catch{toast('No se pudo leer la foto. Escribe el documento.')}
   st.classList.remove('busy')};
+/* Lee el QR de una foto: primero con el lector del propio celular (BarcodeDetector), luego con jsQR
+   en varias zonas y tamaños, y con el contraste reforzado (ayuda con fotos de pantallas y reflejos). */
+async function leerQR(f){const bm=await createImageBitmap(f);
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bm);if(r&&r[0]&&r[0].rawValue)return r[0].rawValue}catch{}}
+  if(typeof jsQR!=='function')return null;
+  const W=bm.width,H=bm.height,zonas=[[0,0,W,H],[W*.15,H*.15,W*.7,H*.7],[W*.27,H*.27,W*.46,H*.46]];
+  for(const[sx,sy,sw,sh]of zonas)for(const mx of [800,500,1200,350]){
+    const k=Math.min(1,mx/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));
+    const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(bm,sx,sy,sw,sh,0,0,c.width,c.height);
+    const im=g.getImageData(0,0,c.width,c.height);let r=jsQR(im.data,c.width,c.height,{inversionAttempts:'attemptBoth'});if(r&&r.data)return r.data;
+    contraste(im.data);r=jsQR(im.data,c.width,c.height,{inversionAttempts:'dontInvert'});if(r&&r.data)return r.data;
+    if(k===1)break}
+  return null}
+function contraste(d){const h=new Uint32Array(256),n=d.length/4,L=new Uint8Array(n);
+  for(let i=0,j=0;j<n;i+=4,j++){const v=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;L[j]=v;h[v]++}
+  let lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=h[lo];if(acc>n*.04)break}acc=0;for(;hi>0;hi--){acc+=h[hi];if(acc>n*.04)break}
+  const span=Math.max(1,hi-lo);for(let i=0,j=0;j<n;i+=4,j++){const v=Math.max(0,Math.min(255,(L[j]-lo)*255/span));d[i]=d[i+1]=d[i+2]=v}}
 function rPuerta(){const e=ev();if(!e)return;$('#accSeg').hidden=!e.kitNombre;if(e.kitNombre){$('#accKit').textContent='Entregar '+e.kitNombre;$$('#accSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===(kitOn()?'kit':'ingreso')))}const inn=INS.filter(p=>p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
   $('#doorCount').innerHTML=`<b>${pin}</b> de ${per} personas adentro <span class=muted>· ${inn.length} de ${INS.length} inscritos${e.kitNombre?' · '+esc(e.kitNombre)+' entregados: '+INS.reduce((s,p)=>s+(p.kit?.n||0),0):''}</span>`;
   const u=[...inn].sort((a,b)=>b.ingreso.hora.localeCompare(a.ingreso.hora)).slice(0,8);
