@@ -203,6 +203,50 @@ async def perfiles(request: Request, ids: str = ''):
 # ---------- documentos ----------
 OYENTES: set = set()
 
+# ---------- quién está en línea ----------
+# Una entrada por pestaña/equipo conectado al flujo de cambios. Solo en memoria:
+# al reiniciar el servidor todos se reconectan solos y vuelven a aparecer.
+EN_LINEA: dict = {}
+PANTALLAS = {'eventos', 'inscribir', 'pagos', 'puerta', 'asistencia', 'personas'}
+CID = re.compile(r'^[A-Za-z0-9]{8,40}$')
+
+def equipo(ua):
+    ua = (ua or '').lower()
+    if 'ipad' in ua or 'tablet' in ua: return 'Tableta'
+    if 'mobile' in ua or 'android' in ua or 'iphone' in ua: return 'Celular'
+    return 'Computador'
+
+def poner_lugar(c, pantalla, evento):
+    if pantalla in PANTALLAS: c['pantalla'] = pantalla
+    if evento == '' or (isinstance(evento, str) and SEG.match(evento)): c['evento'] = evento
+
+@app.post('/api/presencia')
+async def presencia(request: Request):
+    u = usuario_de(request)
+    if not u: return err('unauthenticated', 'Inicia sesión.', 401)
+    d, e = await leer_json(request)
+    if e: return e
+    c = EN_LINEA.get(str(d.get('cid', '')))
+    if c and c['uid'] == u['id']:
+        poner_lugar(c, d.get('pantalla'), d.get('evento'))
+        c['visto'] = ahora()
+    return {'ok': True}
+
+@app.get('/api/enlinea')
+async def en_linea(request: Request):
+    u = usuario_de(request)
+    if not u: return err('unauthenticated', 'Inicia sesión.', 401)
+    if u['rol'] != 'admin': return err('not_granted', 'Solo un administrador puede ver esto.', 403)
+    ids = list({c['uid'] for c in EN_LINEA.values()})
+    nom = {}
+    if ids:
+        for r in db.execute(f'SELECT id, nombre, usuario, rol FROM usuarios WHERE id IN ({",".join("?" * len(ids))})', ids):
+            nom[r['id']] = dict(r)
+    return [{'uid': c['uid'], 'nombre': nom.get(c['uid'], {}).get('nombre', '?'), 'usuario': nom.get(c['uid'], {}).get('usuario', ''),
+             'rol': nom.get(c['uid'], {}).get('rol', ''), 'equipo': c['equipo'], 'pantalla': c.get('pantalla', ''),
+             'evento': c.get('evento', ''), 'desde': c['desde'], 'accion': c.get('accion', '')}
+            for c in sorted(EN_LINEA.values(), key=lambda c: c['desde'])]
+
 def ruta_valida(path):
     p = path.split('/')
     return len(p) == 2 and p[0] in COLECCIONES and SEG.match(p[1]) is not None
@@ -221,6 +265,8 @@ def registrar(path, data, uid):
                      (path, path.split('/')[0], txt, f, uid))
     seq = db.execute('INSERT INTO cambios(path,data,fecha,por) VALUES(?,?,?,?)', (path, txt, f, uid)).lastrowid
     if seq % 500 == 0: db.execute('DELETE FROM cambios WHERE seq < ?', (seq - 20000,))
+    for c in EN_LINEA.values():
+        if c['uid'] == uid: c['accion'] = f
     msg = json.dumps({'seq': seq, 'path': path, 'data': data}, ensure_ascii=False)
     for q in list(OYENTES): q.put_nowait(msg)
     return seq
@@ -273,10 +319,17 @@ async def borrar(path: str, request: Request):
     return {'seq': registrar(path, None, u['id'])}
 
 @app.get('/api/cambios')
-async def cambios(request: Request, desde: int = 0):
-    if not usuario_de(request): return err('unauthenticated', 'Inicia sesión.', 401)
+async def cambios(request: Request, desde: int = 0, cid: str = '', pantalla: str = '', evento: str = ''):
+    u = usuario_de(request)
+    if not u: return err('unauthenticated', 'Inicia sesión.', 401)
     q: asyncio.Queue = asyncio.Queue()
     OYENTES.add(q)
+    clave = cid if CID.match(cid) else nuevo_id()
+    if clave in EN_LINEA and EN_LINEA[clave]['uid'] != u['id']: clave = nuevo_id()
+    yo = {'uid': u['id'], 'equipo': equipo(request.headers.get('user-agent')), 'desde': EN_LINEA.get(clave, {}).get('desde') or ahora(),
+          'visto': ahora(), 'accion': EN_LINEA.get(clave, {}).get('accion', ''), 'q': q}
+    poner_lugar(yo, pantalla, evento)
+    EN_LINEA[clave] = yo
     async def flujo():
         try:
             minimo = db.execute('SELECT COALESCE(MIN(seq),0) FROM cambios').fetchone()[0]
@@ -294,6 +347,7 @@ async def cambios(request: Request, desde: int = 0):
                     yield ': sigue\n\n'
         finally:
             OYENTES.discard(q)
+            if EN_LINEA.get(clave, {}).get('q') is q: EN_LINEA.pop(clave, None)
     return StreamingResponse(flujo(), media_type='text/event-stream', headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'})
 
 # ---------- archivos (comprobantes e imágenes) ----------

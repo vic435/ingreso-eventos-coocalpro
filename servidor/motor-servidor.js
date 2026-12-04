@@ -28,7 +28,9 @@ const css=document.createElement('style');css.textContent=`
 #srvBox h2{margin:0}.uIt{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.uIt select{font:inherit;padding:7px;border-radius:6px;max-width:100%}#srvBox table{width:100%;border-collapse:collapse;font-size:15px}#srvBox td,#srvBox th{padding:8px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:middle}
 #srvBox .x{position:absolute;top:8px;right:10px;font-size:26px;background:none;border:0;color:inherit;cursor:pointer}
 #srvBox form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}#srvBox .e{color:#c62828;margin:0;font-size:14px}
-.srvYo{font-size:13px;color:#cfdcef;white-space:nowrap}
+.srvYo{font-size:13px;color:#cfdcef;white-space:nowrap}#srvYo{flex-shrink:0;max-width:none}#srvYo .vivo{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:#1b8a3a;color:#fff;font-size:12px;font-weight:700}
+.eRes{display:flex;flex-wrap:wrap;gap:8px}.eRes span{background:var(--soft,#eef3fa);border-radius:8px;padding:6px 10px;font-size:14px}.eRes b{font-size:18px}
+.eIt{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.eIt .pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1b8a3a;margin-right:6px}.eIt small{color:var(--muted,#5b6b7d)}
 body.rol-puerta #nuevoEv,body.rol-puerta #ejBtn,body.rol-puerta #bkBtn,body.rol-puerta #evList [data-ed],body.rol-puerta #evList [data-dup],body.rol-puerta #evList [data-del],body.rol-puerta #evList [data-ejdel],
 body.rol-puerta #asoPanel label.btn,body.rol-puerta #asoDel,body.rol-puerta [data-x],body.rol-puerta #perX{display:none!important}`;
 document.head.appendChild(css);
@@ -56,21 +58,49 @@ function pedirLogin(){if(document.getElementById('srvLogin'))return;if(es){es.cl
 async function asegurarSesion(){try{YO=await api('GET','/api/yo');return}catch{}
   let est={configurado:true};try{est=await api('GET','/api/estado')}catch{}
   await new Promise(r=>{resolverLogin=r;pantallaLogin(est.configurado?'login':'config')})}
-function despuesLogin(){document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();if(resolverLogin){const r=resolverLogin;resolverLogin=null;r()}else{cargarTodo().then(conectar).catch(()=>{})}}
+function despuesLogin(){document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();setTimeout(leerEnLinea,1500);if(resolverLogin){const r=resolverLogin;resolverLogin=null;r()}else{cargarTodo().then(conectar).catch(()=>{})}}
 
 /* ---------- menú del usuario ---------- */
 function ponerMenu(){let m=document.getElementById('srvYo');const brand=document.querySelector('.brand');if(!brand)return;
   if(!m){m=document.createElement('button');m.id='srvYo';m.type='button';m.className='chip';const ay=document.getElementById('ayudaBtn');brand.insertBefore(m,ay)}
-  m.textContent=YO.nombre.split(' ')[0]+(YO.rol==='admin'?' · Admin':'');m.onclick=menu}
+  m.textContent=YO.nombre.split(' ')[0]+(YO.rol==='admin'?' · Admin':'');m.onclick=menu;
+  if(YO.rol==='admin'){const v=document.createElement('span');v.className='vivo';v.hidden=!EL.length;v.textContent='● '+EL.length;m.appendChild(v);m.title=EL.length+' equipos en línea · ver en el menú'}}
 function caja(html){cerrarCaja();const d=document.createElement('div');d.id='srvBox';d.innerHTML=`<div role=dialog aria-modal=true><button class=x type=button aria-label=Cerrar>×</button>${html}</div>`;document.body.appendChild(d);
   d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('x'))cerrarCaja()});return d.firstElementChild}
 function cerrarCaja(){document.getElementById('srvBox')?.remove()}
 function menu(){const b=caja(`<h2>${esc(YO.nombre)}</h2><p class=muted style="margin:0">Usuario <b>${esc(YO.usuario)}</b> · ${YO.rol==='admin'?'Administrador':'Puerta e inscripción'}</p>
-  <div class=row>${YO.rol==='admin'?'<button class="btn pri" id=mUs type=button>Usuarios del equipo</button>':''}<button class=btn id=mCl type=button>Cambiar mi contraseña</button><button class="btn ghost" id=mSa type=button>Cerrar sesión</button></div>`);
+  <div class=row>${YO.rol==='admin'?'<button class="btn pri" id=mEl type=button>En línea ahora</button><button class="btn pri" id=mUs type=button>Usuarios del equipo</button>':''}<button class=btn id=mCl type=button>Cambiar mi contraseña</button><button class="btn ghost" id=mSa type=button>Cerrar sesión</button></div>`);
   b.querySelector('#mSa').onclick=async()=>{try{await api('POST','/api/salir')}catch{}location.reload()};
   b.querySelector('#mCl').onclick=()=>{const c=caja(`<h2>Cambiar mi contraseña</h2><form><label>Contraseña actual<input name=a type=password required autocomplete=current-password></label><label>Nueva (mínimo 8)<input name=n type=password required minlength=8 autocomplete=new-password></label><button class="btn pri">Guardar</button></form><p class=e></p>`);
     c.querySelector('form').onsubmit=async x=>{x.preventDefault();const f=x.target;try{await api('POST','/api/clave',{actual:f.elements.a.value,nueva:f.elements.n.value});c.innerHTML='<h2>Listo</h2><p>Tu contraseña cambió.</p>'}catch(e){c.querySelector('.e').textContent=e.message}}};
-  const u=b.querySelector('#mUs');if(u)u.onclick=usuarios}
+  const u=b.querySelector('#mUs');if(u)u.onclick=usuarios;const l=b.querySelector('#mEl');if(l)l.onclick=enLinea}
+
+/* ---------- quién está en línea (solo administradores) ---------- */
+const CID=(()=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';let s='';for(const b of crypto.getRandomValues(new Uint8Array(16)))s+=a[b%62];return s})();
+const PANT={eventos:'Eventos',inscribir:'Inscripción',pagos:'Pagos',puerta:'Puerta',asistencia:'Asistencia',personas:'Personas'};
+function lugar(){const p=(location.hash||'#eventos').slice(1);let e='';try{e=JSON.parse(localStorage.getItem('ev'))||''}catch{}return{pantalla:PANT[p]?p:'eventos',evento:typeof e==='string'?e:''}}
+let lugarEnviado='';
+setInterval(()=>{if(!es||!YO)return;const l=lugar(),k=l.pantalla+'|'+l.evento;if(k===lugarEnviado)return;lugarEnviado=k;api('POST','/api/presencia',{cid:CID,...l}).catch(()=>{})},3000);
+let EL=[];
+async function leerEnLinea(){if(YO?.rol!=='admin')return EL;try{EL=await api('GET','/api/enlinea')}catch{}const v=document.querySelector('#srvYo .vivo');if(v){v.hidden=!EL.length;v.textContent='● '+EL.length;v.parentNode.title=EL.length+' equipos en línea · ver en el menú'}return EL}
+setInterval(()=>{if(!document.hidden)leerEnLinea()},20000);
+const hoyISO=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate()).toISOString()};
+const hace=iso=>{if(!iso)return'';const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'hace menos de 1 min':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h '+(m%60)+' min'};
+async function enLinea(){const b=caja('<h2>En línea ahora</h2><p class=muted>Cargando…</p>');let t=null;
+  const pinta=async()=>{if(!document.body.contains(b)){clearInterval(t);return}const l=await leerEnLinea(),h=hoyISO();
+    const ins=[...store.entries()].filter(([k])=>k.startsWith('inscritos/')).map(([,v])=>v);
+    const porU=new Map();for(const c of l){if(!porU.has(c.uid))porU.set(c.uid,{...c,eq:[]});porU.get(c.uid).eq.push(c)}
+    const cuenta=(uid,f)=>ins.filter(f(uid)).length;
+    const nIns=uid=>cuenta(uid,u=>p=>p.creadoPor===u&&(p.creado||'')>=h),nIng=uid=>cuenta(uid,u=>p=>p.ingreso?.por===u&&(p.ingreso.hora||'')>=h);
+    const enP=k=>l.filter(c=>c.pantalla===k).length;
+    const evN=id=>id?(store.get('eventos/'+id)?.nombre||''):'';
+    b.innerHTML=`<button class=x type=button aria-label=Cerrar>×</button><h2>En línea ahora</h2>
+    <div class=eRes><span><b>${porU.size}</b> ${porU.size===1?'persona':'personas'}</span><span><b>${l.length}</b> ${l.length===1?'equipo':'equipos'}</span><span><b>${enP('inscribir')}</b> en Inscripción</span><span><b>${enP('puerta')}</b> en Puerta</span><span><b>${enP('pagos')}</b> en Pagos</span></div>
+    ${porU.size?`<div>${[...porU.values()].map(u=>`<div class=eIt><div><span class=pt></span><b>${esc(u.nombre)}</b> <small>· ${esc(u.usuario)} · ${u.rol==='admin'?'Administrador':'Puerta e inscripción'}</small></div>
+      ${u.eq.map(c=>`<small>${esc(c.equipo)} en <b>${esc(PANT[c.pantalla]||'—')}</b>${evN(c.evento)?' · '+esc(evN(c.evento)):''} · conectado ${hace(c.desde)}${c.accion?' · último registro '+hace(c.accion):''}</small>`).join('')}
+      <small>Hoy: <b>${nIns(u.uid)}</b> ${nIns(u.uid)===1?'inscripción':'inscripciones'} · <b>${nIng(u.uid)}</b> ${nIng(u.uid)===1?'ingreso registrado':'ingresos registrados'}</small></div>`).join('')}</div>`:'<p class=muted>No hay nadie conectado en este momento.</p>'}
+    <p class=muted style="margin:0;font-size:13px">Se actualiza solo cada 10 segundos. Cuenta a quien tiene el programa abierto; si alguien cierra la pestaña o pierde internet, sale de la lista en menos de un minuto.</p>`};
+  await pinta();t=setInterval(pinta,10000)}
 async function usuarios(){const b=caja('<h2>Usuarios del equipo</h2><p class=muted>Cargando…</p>');let l=[];try{l=await api('GET','/api/usuarios')}catch(e){b.querySelector('p').textContent=e.message;return}
   b.innerHTML=`<button class=x type=button aria-label=Cerrar>×</button><h2>Usuarios del equipo</h2>
   <p class=muted style="margin:0;font-size:14px"><b>Administrador</b>: todo. <b>Puerta e inscripción</b>: inscribe, verifica pagos, registra ingresos y entregas; no crea ni cambia eventos, no carga la base de asociados ni descarga Excel.</p>
@@ -90,7 +120,7 @@ async function usuarios(){const b=caja('<h2>Usuarios del equipo</h2><p class=mut
 /* ---------- datos en tiempo real ---------- */
 function avisar(){setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}}),0)}
 async function cargarTodo(){const d=await api('GET','/api/todo');store.clear();for(const[p,v]of Object.entries(d.docs))store.set(p,v);seq=d.seq;avisar()}
-function conectar(){if(es)es.close();es=new EventSource('/api/cambios?desde='+seq);
+function conectar(){if(es)es.close();const l=lugar();lugarEnviado=l.pantalla+'|'+l.evento;es=new EventSource('/api/cambios?'+new URLSearchParams({desde:seq,cid:CID,...l}));
   es.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}if(m.reset){cargarTodo().then(conectar).catch(()=>{});return}
     if(m.seq<=seq)return;seq=m.seq;if(m.data==null)store.delete(m.path);else store.set(m.path,m.data);avisar()};
   es.onerror=()=>{es.close();es=null;setTimeout(async()=>{if(es||document.getElementById('srvLogin'))return;try{await api('GET','/api/yo');conectar()}catch{setTimeout(conectar,5000)}},3000)}}
@@ -115,6 +145,6 @@ const user={id:async()=>YO.id,can:async()=>true,isOwner:async()=>YO.rol==='admin
 const downloads={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv;charset=utf-8':'application/octet-stream'});
   const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
 const assets={upload:async(blob,o)=>api('POST','/api/archivos',blob,(o&&o.type)||blob.type||'application/octet-stream')};
-const iniciar=()=>listo||(listo=(async()=>{await asegurarSesion();document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();await cargarTodo();conectar()})());
+const iniciar=()=>listo||(listo=(async()=>{await asegurarSesion();document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();await cargarTodo();conectar();setTimeout(leerEnLinea,1500)})());
 window.claude={use:async n=>{await iniciar();return({db,user,downloads,assets})[n]||null}};
 })();
