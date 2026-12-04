@@ -285,7 +285,7 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
   <div class="head"><div><h1>Personas</h1><p class="sub">La base de datos de todos los eventos: quién se inscribió, a cuántos eventos asistió y a cuáles no fue.</p></div>
     <div class="row"><button class="btn" id="perRe" type="button">Actualizar</button><button class="btn pri" id="perX" type="button">Descargar Excel</button></div></div>
   <div class="panel" id="asoPanel"><div class="row" style="justify-content:space-between"><div><h2>Base de asociados</h2><p class="muted" id="asoSt" style="margin:4px 0 0"></p></div>
-    <div class="row"><label class="btn pri" for="asoFile">Cargar Excel de asociados</label><button class="btn ghost" id="asoDel" type="button" hidden>Borrar base</button></div></div>
+    <div class="row"><label class="btn pri" for="asoFile">Cargar Excel de asociados</label><button class="btn" id="asoCmp" type="button" hidden>Comparar inscritos con la base</button><button class="btn ghost" id="asoDel" type="button" hidden>Borrar base</button></div></div>
     <p class="muted" style="font-size:14px;margin:8px 0 0">El archivo necesita una columna <b>Documento</b> (o Cédula) y una <b>Nombre</b>. Si trae una columna <b>Estado</b>, quienes estén inactivos o retirados no reciben tarifa de asociado. Si trae <b>Celular</b> y <b>Correo</b>, al escribir la cédula en la inscripción se completan solos junto con el nombre (se pueden corregir), y la app dice si la persona es asociada. Cárgalo de nuevo cuando cambie: reemplaza la base anterior.</p>
     <input type="file" id="asoFile" accept=".xlsx,.xls,.csv,.txt" hidden></div>
   <div id="perKpi" class="kpis"></div>
@@ -502,7 +502,7 @@ function asoUI(){const f=$('#fIns'),m=$('#asoMsg');if(!m||!f.elements.documento)
 $('#fIns').addEventListener('input',x=>{const n=x.target.name||'';if(n==='documento'||n.startsWith('x_'))asoUI()});
 function rAso(){const st=$('#asoSt');if(!st)return;const act=[...ASO.values()].filter(a=>!INACT.test(norm(a.est))).length;
   st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}. En la inscripción ya no se pregunta “¿Es asociado(a)?”: se sabe por la cédula.`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
-  $('#asoDel').hidden=!asoMeta}
+  $('#asoDel').hidden=!asoMeta;$('#asoCmp').hidden=!asoMeta}
 $('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let rows;
   try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
   rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));const RD=/(documento|cedula|identificacion|^cc$|^nit|^doc)/;
@@ -519,6 +519,22 @@ $('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(
     for(let i=0;i<nl;i++){const id='lote-'+i;nuevos.add(id);if(!await put('set','asociados/'+id,{items:L.slice(i*T,(i+1)*T),fecha:fe,por:me})){pr.textContent='Se detuvo la carga. Intenta de nuevo.';y.target.disabled=false;return}pr.textContent=`Guardando… ${Math.min(L.length,(i+1)*T).toLocaleString('es-CO')} de ${L.length.toLocaleString('es-CO')}`}
     for(const id of viejos)if(!nuevos.has(id))await put('delete','asociados/'+id);
     closeM();toast(`Base de asociados cargada: ${L.length.toLocaleString('es-CO')} personas.`)}};
+/* compara a los ya inscritos con la base y corrige si es asociado o no (solo eventos de hoy en adelante y pagos sin verificar) */
+$('#asoCmp').onclick=async()=>{if(!db||!ASO.size)return;const b=modal('<h2>Comparar inscritos con la base</h2><p class=muted>Revisando inscripciones…</p>');let L;
+  try{L=(await db.collection('inscritos').get()).docs.map(d=>({id:d.id,...d.data()}))}catch{b.querySelector('p').textContent='No hay conexión. Intenta de nuevo.';return}
+  const hoy=new Date().toLocaleDateString('en-CA'),evs=new Map(EV.filter(e=>!e.fecha||e.fecha>=hoy).map(e=>[e.id,e])),C=[];let fijos=0;
+  for(const p of L){const e=evs.get(p.eventoId);if(!e)continue;const s=asoEstado(p.documento);if(!s||s.ok===!!p.asociado)continue;
+    if(['verificado','cortesia'].includes(p.pago?.estado)){fijos++;continue}
+    const t=total(e,nA(p),s.ok);C.push({p,e,ok:s.ok,antes:total(e,nA(p),!!p.asociado),t})}
+  const nota=fijos?`<p class=muted style="font-size:14px">${fijos} más tienen el pago ya verificado o en cortesía: no se cambian. Si hace falta, corrígelos uno por uno con Editar.</p>`:'';
+  if(!C.length){b.innerHTML=`<h2>Comparar inscritos con la base</h2><p>✓ Todo coincide: en los eventos de hoy en adelante, cada inscrito está marcado como asociado o no según la base.</p>${nota}`;return}
+  b.innerHTML=`<h2>Comparar inscritos con la base</h2><p>Encontré <b>${C.length}</b> inscripci${C.length>1?'ones':'ón'} marcada${C.length>1?'s':''} al revés en los eventos de hoy en adelante, con el pago sin verificar:</p>
+    <div style="display:grid">${C.slice(0,300).map(c=>`<div class=it><div><b>${esc(c.p.nombre)}</b><small>Doc. ${esc(c.p.documento)} · ${esc(c.e.nombre)}</small><div class=row style="gap:6px;margin-top:4px">${c.ok?'<span class="tag ok">Pasa a asociado</span>':'<span class="tag warn">Deja de ser asociado</span>'}${c.antes!==c.t?`<span class=tag>${esc(money(c.antes))} → ${esc(money(c.t))}</span>`:''}</div></div></div>`).join('')}</div>${C.length>300?`<p class=muted>Mostrando 300 de ${C.length}.</p>`:''}${nota}
+    <div class=row><button class="btn pri" id=cmpGo type=button>Corregir ${C.length}</button></div><p id=cmpPr class=muted></p>`;
+  b.querySelector('#cmpGo').onclick=async y=>{y.target.disabled=true;const pr=b.querySelector('#cmpPr');let n=0;
+    for(const c of C){const cA=campoAso(c.e),d={asociado:c.ok,pago:c.t<=0?{estado:'no_aplica',valor:0}:{estado:'pendiente',valor:c.t},...(cA?{extra:{[cA.id]:c.ok?'Sí':'No'}}:{})};
+      if(c.e.id===cur)local(c.p.id,d);if(!await put('update','inscritos/'+c.p.id,d)){pr.textContent=`Se detuvo después de ${n}. Intenta de nuevo.`;y.target.disabled=false;return}n++;pr.textContent=`Corrigiendo… ${n} de ${C.length}`}
+    closeM();toast(`Listo: ${n} inscripci${n>1?'ones corregidas':'ón corregida'} según la base de asociados.`)}};
 $('#asoDel').onclick=async()=>{if(!await ask(`¿Borrar la base de ${ASO.size.toLocaleString('es-CO')} asociados? Las inscripciones ya hechas no cambian.`,'Borrar base'))return;for(const id of [...asoIds])await put('delete','asociados/'+id);toast('Base de asociados borrada.')};
 
 /* ---------- EVENTO DE EJEMPLO (para pruebas y capacitación) ---------- */

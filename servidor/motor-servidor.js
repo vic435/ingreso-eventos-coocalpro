@@ -32,7 +32,7 @@ const css=document.createElement('style');css.textContent=`
 .eRes{display:flex;flex-wrap:wrap;gap:8px}.eRes span{background:var(--soft,#eef3fa);border-radius:8px;padding:6px 10px;font-size:14px}.eRes b{font-size:18px}
 .eIt{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.eIt .pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1b8a3a;margin-right:6px}.eIt small{color:var(--muted,#5b6b7d)}
 body.rol-puerta #nuevoEv,body.rol-puerta #ejBtn,body.rol-puerta #bkBtn,body.rol-puerta #evList [data-ed],body.rol-puerta #evList [data-dup],body.rol-puerta #evList [data-del],body.rol-puerta #evList [data-ejdel],
-body.rol-puerta #asoPanel label.btn,body.rol-puerta #asoDel,body.rol-puerta [data-x],body.rol-puerta #perX{display:none!important}`;
+body.rol-puerta #asoPanel label.btn,body.rol-puerta #asoDel,body.rol-puerta #asoCmp,body.rol-puerta [data-x],body.rol-puerta #perX{display:none!important}`;
 document.head.appendChild(css);
 
 let resolverLogin=null;
