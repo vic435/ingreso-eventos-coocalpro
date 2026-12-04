@@ -195,7 +195,7 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
   <div class="cols">
     <form id="fIns" class="panel" autocomplete="off" novalidate></form>
     <div class="panel">
-      <div class="row" style="justify-content:space-between"><h2>Inscritos <span id="nIns" class="muted"></span></h2><button class="btn sm pri" id="envTodos" type="button">Enviar códigos pendientes</button></div>
+      <div class="row" style="justify-content:space-between"><h2>Inscritos <span id="nIns" class="muted"></span></h2><span class=row style="gap:6px"><button class="btn sm" id="recV" type="button" hidden>Recordatorio con el enlace</button><button class="btn sm pri" id="envTodos" type="button">Enviar códigos pendientes</button></span></div>
       <input id="qIns" type="search" placeholder="Buscar por nombre, documento o código">
       <div id="lIns" class="list"></div>
     </div>
@@ -266,7 +266,7 @@ div.medios{background:var(--bg);border-radius:6px;padding:12px 16px}
 
 <section id="v-asistencia" class="view" hidden>
   <div class="head"><div><h1 id="aTit">Asistencia</h1><p class="sub" id="aSub"></p></div>
-    <div class="row"><button class="btn" data-x="si" type="button">Excel de asistentes</button><button class="btn" data-x="no" type="button">Excel de no asistentes</button><button class="btn pri" data-x="todo" type="button">Excel completo</button></div></div>
+    <div class="row"><label class="btn" for="repF" id="repBtn" hidden>Subir reporte de Meet, Zoom o Teams</label><input type="file" id="repF" accept=".csv,.xlsx,.xls,.txt" hidden><button class="btn" data-x="si" type="button">Excel de asistentes</button><button class="btn" data-x="no" type="button">Excel de no asistentes</button><button class="btn pri" data-x="todo" type="button">Excel completo</button></div></div>
   <div id="aKpi" class="kpis"></div>
   <div class="cols">
     <div class="panel"><h2>Llegadas cada 15 minutos</h2><div id="aBars" class="bars"></div></div>
@@ -360,6 +360,7 @@ window.claude={use:async n=>{await iniciar();return({db,user,downloads,assets})[
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esV=e=>e?.tipo==='virtual';
 const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const digits=s=>String(s??'').replace(/\D/g,'');
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
@@ -633,11 +634,11 @@ function rEventos(){const el=$('#evList');
   if(!evOk&&!EV.length){el.innerHTML='<p class=muted>Cargando eventos…</p>';return}
   if(!EV.length){el.innerHTML='<div class=empty><h2>Aún no hay eventos</h2><p class=muted>Crea el primero con su formulario de inscripción.</p></div>';return}
   el.innerHTML=EV.map(e=>`<article class="tk${e.id===cur?' on':''}"><div class=tkm>${evImgHTML(e,'evimg')}
-    <div class=date>${esc(fechaTxt(e.fecha))}${e.hora?' · '+esc(e.hora):''}${e.cerrado?' · <span class="tag bad">Inscripciones cerradas</span>':''}</div>
+    <div class=date>${esc(fechaTxt(e.fecha))}${e.hora?' · '+esc(e.hora):''}${esV(e)?' · <span class="tag ok">Virtual</span>':''}${e.cerrado?' · <span class="tag bad">Inscripciones cerradas</span>':''}</div>
     <h3>${esc(e.nombre)}</h3>${e.lugar?`<p class=muted>${esc(e.lugar)}</p>`:''}
-    <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(e.valorAso!==''&&e.valorAso!=null?' (asociados '+esc(money(e.valorAso))+')':'')+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} · ${Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes'}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}${e.kitNombre?' · Entrega: '+esc(e.kitNombre):''}</p>
+    <p class=meta>${Number(e.valor)>0?esc(money(e.valor))+(e.valorAso!==''&&e.valorAso!=null?' (asociados '+esc(money(e.valorAso))+')':'')+(Number(e.valorAcomp)>0?' + '+esc(money(e.valorAcomp))+' por acompañante':''):'Gratuito'} · ${Number(e.cupo)?'Cupo de '+esc(e.cupo)+' personas':'Sin cupo fijo'} ${esV(e)?(e.reunion?' · Reunión: '+esc(e.reunion.replace(/^https?:\/\//,'').split('/')[0]):' · <b>Falta el enlace de la reunión</b>'):' · '+(Number(e.maxAcomp)?'Hasta '+esc(e.maxAcomp)+' acompañantes':'Sin acompañantes')}${(e.campos||[]).length?' · '+e.campos.length+(e.campos.length>1?' preguntas propias':' pregunta propia'):''}${e.kitNombre?' · Entrega: '+esc(e.kitNombre):''}</p>
     <div class=row style="margin-top:6px"><button class="btn sm ghost" data-ed="${esc(e.id)}" type=button>Editar</button><button class="btn sm ghost" data-dup="${esc(e.id)}" type=button>Duplicar</button>${e.ejemplo?`<button class="btn sm" data-ejg type=button>Guía de pruebas</button><button class="btn sm ghost" data-ejdel="${esc(e.id)}" type=button>Borrar ejemplo</button>`:`<button class="btn sm ghost" data-del="${esc(e.id)}" type=button>Eliminar</button>`}</div></div>
-    <div class=tks><button class="btn pri" data-go=puerta data-id="${esc(e.id)}" type=button>Puerta</button><button class=btn data-go=inscribir data-id="${esc(e.id)}" type=button>Inscribir</button><button class=btn data-go=pagos data-id="${esc(e.id)}" type=button>Pagos</button><button class=btn data-go=asistencia data-id="${esc(e.id)}" type=button>Asistencia</button>${e.virtual?.on&&window.SRV_ASIS?`<button class="btn" data-vl="${esc(e.id)}" type=button>Enlace de asistencia virtual</button>`:''}</div></article>`).join('')}
+    <div class=tks>${esV(e)?'':`<button class="btn pri" data-go=puerta data-id="${esc(e.id)}" type=button>Puerta</button>`}<button class="btn${esV(e)?' pri':''}" data-go=inscribir data-id="${esc(e.id)}" type=button>Inscribir</button><button class=btn data-go=pagos data-id="${esc(e.id)}" type=button>Pagos</button><button class=btn data-go=asistencia data-id="${esc(e.id)}" type=button>Asistencia</button>${esV(e)&&e.reunion?`<a class=btn href="${esc(e.reunion)}" target=_blank rel=noopener>Abrir la reunión</a>`:''}${e.virtual?.on&&window.SRV_ASIS?`<button class="btn" data-vl="${esc(e.id)}" type=button>Enlace de asistencia virtual</button>`:''}</div></article>`).join('')}
 $('#evList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)return pick(b.dataset.id,b.dataset.go);
   if(b.dataset.vl)return enlaceVirtual(EV.find(x=>x.id===b.dataset.vl));
@@ -664,19 +665,21 @@ function evForm(e){
   const b=modal(`<h2>${e.id?'Editar evento':'Nuevo evento'}</h2>
   <form id=fEv style="display:grid;gap:12px" novalidate>
     <label><span class=req>Nombre del evento</span><input name=nombre value="${esc(e.nombre)}" required></label>
+    <div style="display:grid;gap:6px"><span style="font-weight:500">Tipo de evento</span><div class=seg id=evTipo><button type=button data-t=presencial>Presencial</button><button type=button data-t=virtual>Virtual (Meet, Zoom o Teams)</button></div><input type=hidden name=tipo></div>
+    <label data-virt>Enlace de la reunión (Meet, Zoom o Teams)<input type=url name=reunion value="${esc(e.reunion||'')}" placeholder="https://meet.google.com/…" autocomplete=off><small class=muted>Va en el mensaje que reciben los inscritos. Si aún no lo tienes, lo puedes poner después.</small></label>
     <div class=g2><label><span class=req>Fecha</span><input type=date name=fecha value="${esc(e.fecha)}" required></label><label>Hora<input type=time name=hora value="${esc(e.hora)}"></label></div>
-    <label>Lugar<input name=lugar value="${esc(e.lugar)}"></label>
-    <div class=g2><label>Valor por persona (0 = gratis)<input type=number min=0 step=100 name=valor value="${esc(e.valor??0)}" inputmode=numeric></label><label>Valor por acompañante<input type=number min=0 step=100 name=valorAcomp value="${esc(e.valorAcomp??0)}" inputmode=numeric></label></div>
-    <div class=g2><label>Cupo total de personas (vacío = sin límite)<input type=number min=0 name=cupo value="${esc(e.cupo||'')}" inputmode=numeric></label><label>Máximo de acompañantes por inscrito<input type=number min=0 max=20 name=maxAcomp value="${esc(e.maxAcomp??0)}" inputmode=numeric></label></div>
+    <label data-pres>Lugar<input name=lugar value="${esc(e.lugar)}"></label>
+    <div class=g2><label>Valor por persona (0 = gratis)<input type=number min=0 step=100 name=valor value="${esc(e.valor??0)}" inputmode=numeric></label><label data-pres>Valor por acompañante<input type=number min=0 step=100 name=valorAcomp value="${esc(e.valorAcomp??0)}" inputmode=numeric></label></div>
+    <div class=g2><label>Cupo total de personas (vacío = sin límite)<input type=number min=0 name=cupo value="${esc(e.cupo||'')}" inputmode=numeric></label><label data-pres>Máximo de acompañantes por inscrito<input type=number min=0 max=20 name=maxAcomp value="${esc(e.maxAcomp??0)}" inputmode=numeric></label></div>
     <div class=g2><label>Valor para asociados (vacío = igual al valor por persona)<input type=number min=0 step=100 name=valorAso value="${esc(e.valorAso??'')}" inputmode=numeric></label><span></span></div>
-    <fieldset><legend>Entrega en el evento</legend><p class=muted style="font-size:14px">Si entregan kit, refrigerio o regalo, escríbelo aquí. En la Puerta aparece el modo de entrega, para que nadie reciba dos veces.</p>
+    <fieldset data-pres><legend>Entrega en el evento</legend><p class=muted style="font-size:14px">Si entregan kit, refrigerio o regalo, escríbelo aquí. En la Puerta aparece el modo de entrega, para que nadie reciba dos veces.</p>
       <div class=g2><label>¿Qué se entrega? (vacío = nada)<input name=kitNombre value="${esc(e.kitNombre||'')}" placeholder="Kit, refrigerio, regalo…" maxlength=40></label><label class=chk style="align-self:end"><input type=checkbox name=kitAcomp ${e.kitAcomp?'checked':''}> También uno por cada acompañante</label></div></fieldset>
     ${AS?`<fieldset><legend>Imagen del encabezado</legend><p class=muted style="font-size:14px">La pieza gráfica del evento. Sale arriba en la inscripción, en la tarjeta del evento y en la imagen del QR que se envía.</p>
       ${okImg(e)?`<div class=row>${evImgHTML(e,'evprev')}<label class=chk><input type=checkbox name=quitarImg> Quitar la imagen</label></div>`:''}
       <label>${okImg(e)?'Cambiar por otra imagen':'Subir imagen'}<input type=file name=imagen accept="image/*"></label></fieldset>`:''}
     <fieldset><legend>Preguntas propias del formulario</legend><p class=muted style="font-size:14px">Nombre, documento, celular y correo ya vienen siempre. Agrega aquí lo que este evento necesite saber.</p><div id=cmp style="display:grid;gap:10px"></div><button type=button class="btn sm" id=addC>Agregar pregunta</button></fieldset>
-    ${window.SRV_ASIS?`<fieldset><legend>Capacitación virtual</legend><p class=muted style="font-size:14px">Para capacitaciones por Meet, Zoom o Teams. Se crea un enlace para pegar en el chat de la reunión: cada persona escribe su cédula y la palabra clave que dice el capacitador, y su asistencia queda registrada sola.</p>
-      <label class=chk><input type=checkbox name=vOn ${e.virtual?.on?'checked':''}> Registrar la asistencia con palabra clave</label>
+    ${window.SRV_ASIS?`<fieldset data-virt><legend>Registro de asistencia con palabra clave</legend><p class=muted style="font-size:14px">Para capacitaciones por Meet, Zoom o Teams. Se crea un enlace para pegar en el chat de la reunión: cada persona escribe su cédula y la palabra clave que dice el capacitador, y su asistencia queda registrada sola.</p>
+      <label class=chk><input type=checkbox name=vOn ${e.virtual?.on||!e.id||!esV(e)?'checked':''}> Registrar la asistencia con palabra clave</label>
       <div class=g2><label>El registro abre<input type=datetime-local name=vAbre value="${esc(e.virtual?.abre||'')}"></label><label>El registro cierra<input type=datetime-local name=vCierra value="${esc(e.virtual?.cierra||'')}"></label></div>
       <div class=g2><label>Palabra clave del inicio<input name=vC1 value="${esc(e.virtual?.clave1||'')}" maxlength=30 autocomplete=off></label><label>Palabra clave del final (opcional)<input name=vC2 value="${esc(e.virtual?.clave2||'')}" maxlength=30 autocomplete=off></label></div>
       <p class=muted style="font-size:14px">Con dos palabras se sabe quién se quedó hasta el final. Elige palabras fáciles de escribir, sin tildes.</p>
@@ -684,6 +687,10 @@ function evForm(e){
     ${e.id?`<label class=chk><input type=checkbox name=cerrado ${e.cerrado?'checked':''}> Inscripciones cerradas (la puerta sigue funcionando)</label>`:''}
     <div class=row><button class="btn pri">${nuevo?'Crear evento':'Guardar cambios'}</button></div>
   </form>`);
+  const tipoIni=esV(e)||e.virtual?.on?'virtual':'presencial';
+  const ponTipo=t=>{const f=b.querySelector('#fEv');f.elements.tipo.value=t;b.querySelectorAll('#evTipo button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+    b.querySelectorAll('[data-pres]').forEach(x=>x.hidden=t==='virtual');b.querySelectorAll('[data-virt]').forEach(x=>x.hidden=t!=='virtual')};
+  b.querySelector('#evTipo').onclick=x=>{const t=x.target.closest('button')?.dataset.t;if(t)ponTipo(t)};ponTipo(tipoIni);
   const C=b.querySelector('#cmp');
   const row=c=>`<div class=cr data-id="${esc(c.id)}" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:10px">
     <label>Pregunta<input data-k=label value="${esc(c.label)}"></label>
@@ -698,12 +705,14 @@ function evForm(e){
   C.addEventListener('change',x=>{if(x.target.dataset.k==='tipo')x.target.closest('.cr').querySelector('[data-op]').hidden=x.target.value!=='opciones'});
   b.querySelector('#fEv').onsubmit=async x=>{x.preventDefault();const f=x.target,v=n=>f.elements[n]?.value.trim()||'';
     if(!v('nombre')||!v('fecha')){toast('Falta el nombre o la fecha del evento.');return}
-    const vOn=!!f.elements.vOn?.checked;if(vOn&&!v('vC1')){toast('Escribe la palabra clave del inicio de la capacitación virtual.');f.elements.vC1.focus();return}
+    const tipo=v('tipo')==='virtual'?'virtual':'presencial',virt=tipo==='virtual';
+    if(virt&&v('reunion')&&!/^https?:\/\/\S+$/i.test(v('reunion'))){toast('El enlace de la reunión debe empezar por https://');f.elements.reunion.focus();return}
+    const vOn=virt&&!!f.elements.vOn?.checked;if(vOn&&!v('vC1')){toast('Escribe la palabra clave del inicio de la capacitación virtual.');f.elements.vC1.focus();return}
     if(vOn&&v('vAbre')&&v('vCierra')&&v('vCierra')<=v('vAbre')){toast('La hora de cierre del registro debe ser después de la de apertura.');return}
     const campos=[...C.querySelectorAll('.cr')].map(r=>({id:r.dataset.id,label:r.querySelector('[data-k=label]').value.trim(),tipo:r.querySelector('[data-k=tipo]').value,opciones:r.querySelector('[data-k=opciones]').value.split(',').map(s=>s.trim()).filter(Boolean),req:r.querySelector('[data-k=req]').checked})).filter(c=>c.label);
     const id=e.id||db.collection('eventos').doc().id;
-    const data={nombre:v('nombre'),fecha:v('fecha'),hora:v('hora'),lugar:v('lugar'),valor:Number(v('valor'))||0,valorAcomp:Number(v('valorAcomp'))||0,cupo:Number(v('cupo'))||0,maxAcomp:Math.min(20,Number(v('maxAcomp'))||0),valorAso:v('valorAso')===''?'':Math.max(0,Number(v('valorAso'))||0),kitNombre:v('kitNombre').slice(0,40),kitAcomp:!!f.elements.kitAcomp?.checked,campos,cerrado:!!f.elements.cerrado?.checked,imagen:f.elements.quitarImg?.checked?'':(e.imagen||''),creado:e.creado||new Date().toISOString(),
-      ...(f.elements.vOn?{virtual:{on:vOn,abre:v('vAbre'),cierra:v('vCierra'),clave1:v('vC1'),clave2:v('vC2'),nuevos:!!f.elements.vNuevos.checked}}:e.virtual?{virtual:e.virtual}:{})};
+    const data={nombre:v('nombre'),tipo,reunion:virt?v('reunion'):'',fecha:v('fecha'),hora:v('hora'),lugar:virt?'':v('lugar'),valor:Number(v('valor'))||0,valorAcomp:virt?0:Number(v('valorAcomp'))||0,cupo:Number(v('cupo'))||0,maxAcomp:virt?0:Math.min(20,Number(v('maxAcomp'))||0),valorAso:v('valorAso')===''?'':Math.max(0,Number(v('valorAso'))||0),kitNombre:virt?'':v('kitNombre').slice(0,40),kitAcomp:!virt&&!!f.elements.kitAcomp?.checked,campos,cerrado:!!f.elements.cerrado?.checked,imagen:f.elements.quitarImg?.checked?'':(e.imagen||''),creado:e.creado||new Date().toISOString(),
+      ...(f.elements.vOn&&virt?{virtual:{on:vOn,abre:v('vAbre'),cierra:v('vCierra'),clave1:v('vC1'),clave2:v('vC2'),nuevos:!!f.elements.vNuevos.checked}}:e.virtual?{virtual:{...e.virtual,on:virt&&!!e.virtual.on}}:{})};
     const fi=f.elements.imagen?.files?.[0];
     if(fi){if(!/^image\//.test(fi.type)){toast('La imagen del encabezado debe ser una foto o imagen (JPG o PNG).');return}
       const bt=f.querySelector('button.pri');bt.disabled=true;bt.textContent='Subiendo imagen…';
@@ -721,7 +730,7 @@ function campo(c,v){const n='x_'+c.id,l=`<span class="${c.req?'req':''}">${esc(c
 function buildForm(pre){const e=ev(),f=$('#fIns');if(!e){f.innerHTML='';return}
   const p=pre||(editId&&INS.find(x=>x.id===editId))||{};
   setBan(e);$('#insTit').textContent=p.id?'Editar inscripción':'Inscripción';
-  $('#insSub').textContent=e.nombre+' · '+fechaTxt(e.fecha)+(e.lugar?' · '+e.lugar:'')+(e.cerrado?' · Inscripciones cerradas':'');
+  $('#insSub').textContent=e.nombre+' · '+fechaTxt(e.fecha)+(esV(e)?' · Virtual':e.lugar?' · '+e.lugar:'')+(e.cerrado?' · Inscripciones cerradas':'');
   const conPago=Number(e.valor)>0||Number(e.valorAcomp)>0,pg=p.pago||{};
   f.innerHTML=`<h2>${p.id?'Datos de '+esc(p.nombre):fromDoor?'Inscripción en la puerta':'Nueva persona'}</h2>
   ${fld('documento','Cédula o documento',p.documento,true,'inputmode=numeric')}
@@ -773,16 +782,16 @@ $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.targ
   buildForm();f.elements.documento.focus();showQR(INS.find(p=>p.id===nid))});
 const ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function codigo(){let c;do{c='';for(const b of crypto.getRandomValues(new Uint8Array(6)))c+=ALF[b%ALF.length]}while(INS.some(x=>x.codigo===c));return c}
-function rLista(){const e=ev();if(!e)return;setBan(e);const q=norm($('#qIns').value);
+function rLista(){const e=ev();if(!e)return;setBan(e);const V=esV(e);$('#recV').hidden=!V;$('#envTodos').textContent=V?'Enviar enlaces pendientes':'Enviar códigos pendientes';const q=norm($('#qIns').value);
   if(!$('#fIns').innerHTML)buildForm();
   let l=[...INS].sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));
   if(q)l=l.filter(p=>norm(p.nombre).includes(q)||digits(p.documento).includes(digits(q)||'@@')||norm(p.codigo)===q);
   const per=INS.reduce((s,p)=>s+1+nA(p),0);
   $('#nIns').textContent=`${INS.length} inscritos · ${per} personas con acompañantes${Number(e.cupo)?' · cupo '+e.cupo:''}`;
   $('#lIns').innerHTML=!insOk&&!INS.length?'<p class=muted>Cargando…</p>':!l.length?`<p class=muted>${q?'Nadie coincide con la búsqueda.':'Todavía no hay inscritos.'}</p>`:
-    l.slice(0,150).map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>Doc. ${esc(p.documento)} · ${esc(p.codigo)}${nA(p)?' · +'+nA(p)+' acomp.':''}${p.celular?' · '+esc(p.celular):''}</small><div class=row style="gap:6px;margin-top:4px">${asoTag(p)}${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':'<span class=tag>Código sin enviar</span>'}${p.ingreso?'<span class="tag ok">Ingresó '+esc(hora(p.ingreso.hora))+'</span>':''}</div></div>
-    <div class=row style="gap:6px"><button class="btn sm" data-qr="${esc(p.id)}" type=button>Enviar código</button><button class="btn sm ghost" data-ed="${esc(p.id)}" type=button>Editar</button><button class="btn sm ghost" data-rm="${esc(p.id)}" type=button aria-label="Borrar inscripción">Borrar</button></div></div>`).join('')+(l.length>150?`<p class=muted>Mostrando 150 de ${l.length}. Usa la búsqueda.</p>`:'')}
-$('#qIns').oninput=rLista;$('#envTodos').onclick=()=>envioMasivo();
+    l.slice(0,150).map(p=>`<div class=it><div><b>${esc(p.nombre)}</b><small>Doc. ${esc(p.documento)} · ${esc(p.codigo)}${nA(p)?' · +'+nA(p)+' acomp.':''}${p.celular?' · '+esc(p.celular):''}</small><div class=row style="gap:6px;margin-top:4px">${asoTag(p)}${pagoTag(p)}${p.enviado?`<span class="tag ok">${V?'Enlace enviado':'Código enviado'}</span>`:`<span class=tag>${V?'Enlace sin enviar':'Código sin enviar'}</span>`}${p.ingreso?`<span class="tag ok">${V?'Asistió':'Ingresó '+esc(hora(p.ingreso.hora))}</span>`:''}</div></div>
+    <div class=row style="gap:6px"><button class="btn sm" data-qr="${esc(p.id)}" type=button>${V?'Enviar enlace':'Enviar código'}</button><button class="btn sm ghost" data-ed="${esc(p.id)}" type=button>Editar</button><button class="btn sm ghost" data-rm="${esc(p.id)}" type=button aria-label="Borrar inscripción">Borrar</button></div></div>`).join('')+(l.length>150?`<p class=muted>Mostrando 150 de ${l.length}. Usa la búsqueda.</p>`:'')}
+$('#qIns').oninput=rLista;$('#envTodos').onclick=()=>envioMasivo();$('#recV').onclick=()=>recordatorioVirtual();
 $('#lIns').addEventListener('click',async x=>{const b=x.target.closest('button');if(!b)return;const p=INS.find(i=>i.id===(b.dataset.qr||b.dataset.ed||b.dataset.rm));if(!p)return;
   if(b.dataset.qr)showQR(p);
   if(b.dataset.ed){editId=p.id;fromDoor=null;buildForm();$('#fIns').scrollIntoView({behavior:'smooth'})}
@@ -798,20 +807,29 @@ function pila(p){const w=String(p.nombre||'').trim().split(/\s+/).filter(Boolean
   const a=ASO.get(digits(p.documento));if(!a||norm(a.n)!==norm(p.nombre)||w.length<2)return w[0];
   const t=[];let pre='';for(const x of w){if(PART.test(norm(x))){pre+=x+' ';continue}t.push(pre+x);pre=''}
   return t.length>=3?t[2]:t[t.length-1]}
-function msg(p){const e=ev();return`Hola ${pila(p)}. Tu inscripción a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}${e.lugar?', '+e.lugar:''}) quedó registrada${nA(p)?' con '+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}. Tu código de ingreso es ${p.codigo}. En la entrada muestra tu código QR o di tu número de documento.${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p),p.asociado))} está pendiente. Envía el comprobante antes del evento para entrar por la fila rápida.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msgV(p){const e=ev();return`Hola ${pila(p)}. Tu inscripción a la capacitación virtual ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}) quedó registrada.${e.reunion?`\n\nEntra a la reunión por este enlace:\n${e.reunion}`:'\n\nAntes de la capacitación te enviaremos el enlace de la reunión.'}${e.virtual?.on?'\n\nTen a mano tu cédula: durante la capacitación te pediremos una palabra clave para registrar tu asistencia.':''}${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p),p.asociado))} está pendiente. Envía el comprobante antes de la capacitación.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msgRec(p){const e=ev();return`Hola ${pila(p)}. Te recordamos la capacitación virtual ${e.nombre}: ${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}.${e.reunion?`\n\nEntra por este enlace:\n${e.reunion}`:''}${e.virtual?.on?'\n\nTen a mano tu cédula: durante la capacitación te pediremos una palabra clave para registrar tu asistencia.':''}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
+function msg(p){const e=ev();if(esV(e))return msgV(p);return`Hola ${pila(p)}. Tu inscripción a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}${e.lugar?', '+e.lugar:''}) quedó registrada${nA(p)?' con '+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}. Tu código de ingreso es ${p.codigo}. En la entrada muestra tu código QR o di tu número de documento.${pagoOk(p)?'':`\n\nTu pago de ${money(total(e,nA(p),p.asociado))} está pendiente. Envía el comprobante antes del evento para entrar por la fila rápida.\n\n${PAGO_INFO}`}\n\nCoocalpro, Cooperativa de Ahorro y Crédito`}
 function medHTML(){return`<ul><li>Ventanilla de Coocalpro</li><li>PSE: <a href="${PSE_URL}" target=_blank rel=noopener>pagar en línea</a></li><li>Davivienda, cuenta de ahorros <b>086000688944</b></li><li>Banco de Bogotá, cuenta corriente <b>281-03936-2</b></li><li>Susuerte</li></ul>`}
 const intl=c=>{const d=digits(c);return d.length===10?'57'+d:d};
-function msgCorto(p){const e=ev();return`COOCALPRO: ${pila(p)}, tu codigo de ingreso a ${e.nombre} (${fechaTxt(e.fecha)}) es ${p.codigo}. Muestralo o di tu documento en la entrada.${pagoOk(p)?'':' Pago pendiente: '+money(total(e,nA(p),p.asociado))+'. Paga por PSE: '+PSE_URL}`}
-function enlaces(p,k){const e=ev(),c=intl(p.celular),pg=k==='pago',m=pg?msgPago(p):msg(p),su=pg?'Recordatorio de pago: '+e.nombre:'Tu código de ingreso: '+e.nombre;
-  return{wa:c?`https://wa.me/${c}?text=${encodeURIComponent(m)}`:'',sms:c?`sms:+${c}?&body=${encodeURIComponent(pg?msgPagoCorto(p):msgCorto(p))}`:'',
+function msgCorto(p){const e=ev();if(esV(e))return`COOCALPRO: ${pila(p)}, tu inscripcion a ${e.nombre} (${fechaTxt(e.fecha)}${e.hora?', '+e.hora:''}) quedo registrada.${e.reunion?' Entra por: '+e.reunion:''}`;return`COOCALPRO: ${pila(p)}, tu codigo de ingreso a ${e.nombre} (${fechaTxt(e.fecha)}) es ${p.codigo}. Muestralo o di tu documento en la entrada.${pagoOk(p)?'':' Pago pendiente: '+money(total(e,nA(p),p.asociado))+'. Paga por PSE: '+PSE_URL}`}
+function enlaces(p,k){const e=ev(),c=intl(p.celular),pg=k==='pago',rc=k==='rec',m=pg?msgPago(p):rc?msgRec(p):msg(p),su=pg?'Recordatorio de pago: '+e.nombre:rc?'Recordatorio: '+e.nombre:esV(e)?'Enlace de la capacitación: '+e.nombre:'Tu código de ingreso: '+e.nombre;
+  const corto=pg?msgPagoCorto(p):rc?`COOCALPRO: ${pila(p)}, te recordamos la capacitacion ${e.nombre}: ${fechaTxt(e.fecha)}${e.hora?' '+e.hora:''}.${e.reunion?' Entra por: '+e.reunion:''}`:msgCorto(p);
+  return{wa:c?`https://wa.me/${c}?text=${encodeURIComponent(m)}`:'',sms:c?`sms:+${c}?&body=${encodeURIComponent(corto)}`:'',
     gm:p.correo?`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.correo)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`:'',
     mt:p.correo?`mailto:${encodeURIComponent(p.correo)}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`:''}}
 function envioHTML(p,sm,k){const l=enlaces(p,k),c='btn'+(sm?' sm':'');
-  return`<div class=env data-pid="${esc(p.id)}" data-k="${k==='pago'?'pago':'codigo'}">${l.wa?`<a class="${c} wa" data-via=WhatsApp href="${esc(l.wa)}" target=_blank rel=noopener>WhatsApp</a><a class="${c}" data-via="Mensaje de texto" href="${esc(l.sms)}" target=_blank rel=noopener>Mensaje de texto</a>`:''}${l.gm?`<a class="${c}" data-via=Correo href="${esc(l.gm)}" target=_blank rel=noopener>Correo (Gmail)</a><a class="${c} ghost" data-via=Correo href="${esc(l.mt)}" target=_blank rel=noopener>Otro correo</a>`:''}${!l.wa&&!l.gm?'<span class=muted>No tiene celular ni correo. Edita sus datos para agregarlos.</span>':''}</div>`}
+  return`<div class=env data-pid="${esc(p.id)}" data-k="${k==='pago'||k==='rec'?k:'codigo'}">${l.wa?`<a class="${c} wa" data-via=WhatsApp href="${esc(l.wa)}" target=_blank rel=noopener>WhatsApp</a><a class="${c}" data-via="Mensaje de texto" href="${esc(l.sms)}" target=_blank rel=noopener>Mensaje de texto</a>`:''}${l.gm?`<a class="${c}" data-via=Correo href="${esc(l.gm)}" target=_blank rel=noopener>Correo (Gmail)</a><a class="${c} ghost" data-via=Correo href="${esc(l.mt)}" target=_blank rel=noopener>Otro correo</a>`:''}${!l.wa&&!l.gm?'<span class=muted>No tiene celular ni correo. Edita sus datos para agregarlos.</span>':''}</div>`}
 function contactHTML(p){const c=intl(p.celular);return c?`<span class=ct><a class="btn sm ghost" href="tel:+${c}">Llamar ${esc(p.celular)}</a><a class="btn sm ghost" href="https://wa.me/${c}" target=_blank rel=noopener>WhatsApp</a></span>`:''}
-function marcarEnvio(id,via,k){const p=INS.find(i=>i.id===id);if(!p)return;const env={via,fecha:new Date().toISOString(),por:me},f=k==='pago'?'recordado':'enviado';local(id,{[f]:env});put('update','inscritos/'+id,{[f]:env})}
+function marcarEnvio(id,via,k){const p=INS.find(i=>i.id===id);if(!p)return;const env={via,fecha:new Date().toISOString(),por:me},f=k==='pago'?'recordado':k==='rec'?'recVirtual':'enviado';local(id,{[f]:env});put('update','inscritos/'+id,{[f]:env})}
 document.addEventListener('click',x=>{const a=x.target.closest('a[data-via]');if(!a)return;const w=a.closest('[data-pid]');if(w){marcarEnvio(w.dataset.pid,a.dataset.via,w.dataset.k);const r=a.closest('.envrow');if(r)r.classList.add('hecho')}});
 function showQR(p){if(!p)return;const e=ev();
+  if(esV(e)){const b=modal(`${evImgHTML(e,'evban')}<div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)} · Capacitación virtual</span><h2>${esc(p.nombre)}</h2><span>Doc. ${esc(p.documento)}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Enlace enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div>
+    ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p),p.asociado))}</b>${medHTML()}</div>`}
+    ${e.reunion?'':'<p class="asomsg warn">Este evento todavía no tiene el enlace de la reunión. Agrégalo en Eventos → Editar para que vaya en el mensaje.</p>'}
+    <h3 style="font-size:18px">Enviar el enlace de la reunión</h3>${envioHTML(p)}<div class=row><button class=btn id=qCp type=button>Copiar mensaje</button></div>
+    ${p.enviado?`<small class=muted>Último envío: ${esc(p.enviado.via)}, ${esc(new Date(p.enviado.fecha).toLocaleString('es-CO'))}</small>`:''}`);
+    b.querySelector('#qCp').onclick=async()=>{try{await navigator.clipboard.writeText(msg(p));toast('Mensaje copiado.')}catch{toast('No se pudo copiar.')}};return}
   const b=modal(`${evImgHTML(e,'evban')}<div class=qrbox><div class=qr>${qrSvg(p.codigo)}</div><div style="display:grid;gap:6px"><span class=muted>${esc(e.nombre)}</span><h2>${esc(p.nombre)}</h2><span class=code>${esc(p.codigo)}</span><span>Doc. ${esc(p.documento)}${nA(p)?' · +'+nA(p)+' acompañante'+(nA(p)>1?'s':''):''}</span><div class=row style="gap:6px">${pagoTag(p)}${p.enviado?'<span class="tag ok">Código enviado</span>':''}</div>${contactHTML(p)}${p.correo?`<small class=muted>${esc(p.correo)}</small>`:''}</div></div>
   ${pagoOk(p)?'':`<div class=medios><b>Pago pendiente: ${money(total(e,nA(p),p.asociado))}</b>${medHTML()}</div>`}
   <h3 style="font-size:18px">Enviar el código</h3>${envioHTML(p)}
@@ -821,8 +839,12 @@ function showQR(p){if(!p)return;const e=ev();
   b.querySelector('#qCp').onclick=async()=>{try{await navigator.clipboard.writeText(msg(p));toast('Mensaje copiado.')}catch{toast('No se pudo copiar.')}};
   const d=b.querySelector('#qDl');if(d)d.onclick=()=>qrPng(p,true);
   b.querySelector('#qBig').onclick=()=>{modal(`<div class=qrbig>${qrSvg(p.codigo)}<b>${esc(p.codigo)}</b><span>${esc(p.nombre)}</span></div>`);onClose=()=>showQR(p)}}
+function recordatorioVirtual(){const e=ev(),l=INS.filter(p=>digits(p.celular)||p.correo).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre))),ya=l.filter(p=>p.recVirtual).length;
+  modal(`<h2>Recordatorio con el enlace</h2><p>Para el día de la capacitación: cada mensaje lleva la fecha, la hora${e.reunion?' y el enlace de la reunión':''}. Toca un botón por persona; queda marcada en verde.${ya?` Ya se le recordó a ${ya} de ${l.length}.`:''}</p>
+  ${e.reunion?'':'<p class="asomsg warn">Este evento todavía no tiene el enlace de la reunión. Agrégalo en Eventos → Editar antes de enviar.</p>'}
+  <div style="display:grid">${l.slice(0,300).map(p=>`<div class="it envrow${p.recVirtual?' hecho':''}"><div><b>${esc(p.nombre)}</b><small>${esc(p.celular||'')}${p.correo?' · '+esc(p.correo):''}${p.recVirtual?' · recordado '+esc(new Date(p.recVirtual.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}</small></div>${envioHTML(p,true,'rec')}</div>`).join('')}</div>`)}
 function envioMasivo(){const l=INS.filter(p=>!p.enviado&&(digits(p.celular)||p.correo)).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre))),sin=INS.filter(p=>!digits(p.celular)&&!p.correo).length;
-  modal(`<h2>Enviar códigos pendientes</h2><p>${l.length?`${l.length===1?'1 persona aún no ha':l.length+' personas aún no han'} recibido su código. Toca un botón por persona: se abre el mensaje listo y queda marcada como enviada.`:'Todas las personas con celular o correo ya recibieron su código.'}${sin?` ${sin===1?'1 persona no tiene':sin+' personas no tienen'} celular ni correo.`:''}</p>
+  const V=esV(ev());modal(`<h2>${V?'Enviar enlaces pendientes':'Enviar códigos pendientes'}</h2><p>${l.length?`${l.length===1?'1 persona aún no ha':l.length+' personas aún no han'} recibido ${V?'el enlace de la reunión':'su código'}. Toca un botón por persona: se abre el mensaje listo y queda marcada como enviada.`:(V?'Todas las personas con celular o correo ya recibieron el enlace.':'Todas las personas con celular o correo ya recibieron su código.')}${sin?` ${sin===1?'1 persona no tiene':sin+' personas no tienen'} celular ni correo.`:''}</p>
   <div style="display:grid">${l.slice(0,200).map(p=>`<div class="it envrow"><div><b>${esc(p.nombre)}</b><small>${esc(p.celular||'')}${p.correo?' · '+esc(p.correo):''}</small></div>${envioHTML(p,true)}</div>`).join('')}</div>`)}
 async function qrPng(p,conImg){if(typeof qrcode!=='function')return;const{n,d}=qrM(p.codigo),s=12,W=Math.max(560,(n+8)*s),c=document.createElement('canvas');const bi=conImg?await evImg(ev()):null,bh=bi?Math.min(Math.round(W*bi.naturalHeight/bi.naturalWidth),Math.round(W*1.25)):0;c.width=W;c.height=W+310+bh;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);if(bi){const sh=bh*bi.naturalWidth/W;g.drawImage(bi,0,(bi.naturalHeight-sh)/2,bi.naturalWidth,sh,0,0,W,bh);g.translate(0,bh)}const lg=LOGO;if(lg&&lg.complete&&lg.naturalWidth){const lh=80,lw=lg.naturalWidth*lh/lg.naturalHeight;g.drawImage(lg,(W-lw)/2,26,lw,lh)}g.fillStyle='#9fbb33';g.fillRect(0,0,W,10);g.translate(0,120);
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);const o=(W-n*s)/2;g.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(d(r,k))g.fillRect(o+k*s,o+r*s,s,s);
@@ -963,10 +985,10 @@ function rPuerta(){const e=ev();if(!e)return;$('#accSeg').hidden=!e.kitNombre;if
 let aF='si';
 $('#aSeg').onclick=x=>{const b=x.target.closest('button');if(!b)return;aF=b.dataset.f;$$('#aSeg button').forEach(i=>i.classList.toggle('on',i===b));rAsis()};$('#qAs').oninput=()=>rAsis();
 function bars(el,rows){const mx=Math.max(1,...rows.map(r=>r[1]));el.innerHTML=rows.length?rows.map(([l,v])=>`<div class=bar><span>${esc(l)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${v}</span></div>`).join(''):'<p class=muted>Aún no hay ingresos.</p>'}
-function rAsis(){const e=ev();if(!e)return;$('#aTit').textContent='Asistencia';$('#aSub').textContent=e.nombre+' · '+fechaTxt(e.fecha);
+function rAsis(){const e=ev();if(!e)return;$('#repBtn').hidden=!esV(e);$('#aTit').textContent='Asistencia';$('#aSub').textContent=e.nombre+' · '+fechaTxt(e.fecha);
   const inn=INS.filter(p=>p.ingreso),no=INS.filter(p=>!p.ingreso),per=INS.reduce((s,p)=>s+1+nA(p),0),pin=inn.reduce((s,p)=>s+1+(p.ingreso.acompIn??nA(p)),0);
   const pct=INS.length?Math.round(inn.length/INS.length*100):0,pta=INS.filter(p=>p.origen==='puerta').length;
-  $('#aKpi').innerHTML=`<div class=kpi><span>Inscritos</span><b>${INS.length}</b><small>${per} personas con acompañantes</small></div><div class=kpi><span>Asistieron</span><b>${inn.length}</b><small>${pct}% de los inscritos · ${pin} personas en total</small></div><div class=kpi><span>No asistieron</span><b>${no.length}</b><small>${100-pct||0}% de los inscritos</small></div>${e.virtual?.on?(()=>{const vi=INS.filter(p=>p.virtual),co=vi.filter(p=>p.virtual.inicio&&p.virtual.fin).length,nv=INS.filter(p=>p.origen==='virtual').length;
+  $('#aKpi').innerHTML=`<div class=kpi><span>Inscritos</span><b>${INS.length}</b><small>${per} personas con acompañantes</small></div><div class=kpi><span>Asistieron</span><b>${inn.length}</b><small>${pct}% de los inscritos · ${pin} personas en total</small></div><div class=kpi><span>No asistieron</span><b>${no.length}</b><small>${100-pct||0}% de los inscritos</small></div>${esV(e)&&INS.some(p=>p.virtual?.reporte)?`<div class=kpi><span>Según el reporte de la reunión</span><b>${INS.filter(p=>p.virtual?.reporte?.ok).length}</b><small>cumplieron el tiempo mínimo</small></div>`:''}${e.virtual?.on?(()=>{const vi=INS.filter(p=>p.virtual?.inicio||p.virtual?.fin),co=vi.filter(p=>p.virtual.inicio&&p.virtual.fin).length,nv=INS.filter(p=>p.origen==='virtual').length;
     return e.virtual.clave2?`<div class=kpi><span>Virtual: asistencia completa</span><b>${co}</b><small>dieron las dos palabras</small></div><div class=kpi><span>Virtual: solo una palabra</span><b>${vi.length-co}</b><small>${vi.filter(p=>!p.virtual.fin).length} sin la del final</small></div>`
       :`<div class=kpi><span>Registrados en línea</span><b>${vi.length}</b><small>${nv} no estaban inscritos</small></div>`})():`<div class=kpi><span>Inscritos en la puerta</span><b>${pta}</b><small>no estaban en la lista</small></div>`}${e.kitNombre?`<div class=kpi><span>${esc(e.kitNombre)}: entregados</span><b>${INS.reduce((s,p)=>s+(p.kit?.n||0),0)}</b><small>a ${INS.filter(p=>p.kit).length} inscritos</small></div>`:''}`;
   const slots={};for(const p of inn){const d=new Date(p.ingreso.hora);d.setMinutes(Math.floor(d.getMinutes()/15)*15,0,0);const k=d.getTime();slots[k]=(slots[k]||0)+1+(p.ingreso.acompIn??nA(p))}
@@ -986,8 +1008,52 @@ function resumen(e){const inn=INS.filter(p=>p.ingreso),cp=INS.filter(p=>total(e,
     ['Pagos verificados',ver.length],['Recaudo verificado',ver.reduce((s,p)=>s+(Number(p.pago?.valor)||0),0)],['Pagos pendientes',pen.length],['Valor pendiente',pen.reduce((s,p)=>s+total(e,nA(p),p.asociado),0)],['Cortesías',cp.filter(p=>p.pago?.estado==='cortesia').length],[],
     ...(e.kitNombre?[[e.kitNombre+': entregados',INS.reduce((s,p)=>s+(p.kit?.n||0),0)],[]]:[]),['Asociados inscritos',INS.filter(p=>p.asociado).length],[],['Ingresos por punto',''],...Object.entries(pts),[],['Generado',new Date().toLocaleString('es-CO')]]}
 const PLAB={no_aplica:'Gratis',pendiente:'Pendiente',verificado:'Verificado',cortesia:'Cortesía'};
-function filas(e,l){const C=e.campos||[];return[['Código','Nombre','Documento','Celular','Correo',...C.map(c=>c.label),'Acompañantes inscritos','Nombres de acompañantes','Documentos de acompañantes','Total a pagar','Estado del pago','Medio de pago','Referencia','Valor pagado','Asistió','Hora de ingreso','Acompañantes que ingresaron','Punto de ingreso','Cómo se inscribió','Fecha de inscripción','Asociado','Autorización de datos',...(e.kitNombre?[e.kitNombre+': cantidad entregada','Hora de entrega']:[]),...(e.virtual?.on?['Asistencia virtual','Hora palabra del inicio','Hora palabra del final']:[])],
-  ...l.map(p=>[p.codigo,p.nombre,p.documento,p.celular,p.correo,...C.map(c=>p.extra?.[c.id]||''),nA(p),(p.acomp||[]).map(a=>a.nombre).join(', '),(p.acomp||[]).map(a=>a.documento).join(', '),total(e,nA(p),p.asociado),PLAB[p.pago?.estado]||'Pendiente',p.pago?.medio||'',p.pago?.ref||'',p.pago?.estado==='verificado'?(p.pago.valor||0):0,p.ingreso?'Sí':'No',p.ingreso?new Date(p.ingreso.hora).toLocaleString('es-CO'):'',p.ingreso?(p.ingreso.acompIn??nA(p)):'',p.ingreso?.punto||'',p.origen==='puerta'?'En la puerta':p.origen==='importado'?'Importado':p.origen==='virtual'?'Al registrar asistencia virtual':'Inscripción',p.creado?new Date(p.creado).toLocaleString('es-CO'):'',p.asociado?'Sí':'No',p.autoriza?(p.autoriza.via==='importado'?'Externa (importado) ':'Sí, ')+new Date(p.autoriza.fecha).toLocaleDateString('es-CO'):'No',...(e.kitNombre?[p.kit?p.kit.n:0,p.kit?new Date(p.kit.hora).toLocaleString('es-CO'):'']:[]),...(e.virtual?.on?[!p.virtual?'No':!e.virtual.clave2||(p.virtual.inicio&&p.virtual.fin)?'Completa':p.virtual.inicio?'Solo inicio':'Solo final',p.virtual?.inicio?new Date(p.virtual.inicio).toLocaleString('es-CO'):'',p.virtual?.fin?new Date(p.virtual.fin).toLocaleString('es-CO'):'']:[])])]}
+function estV(e,p){const v=p.virtual||{},pal=v.inicio||v.fin;
+  if(pal&&(!e.virtual?.clave2||(v.inicio&&v.fin)))return'Completa';if(v.reporte?.ok)return pal?'Completa (por reporte)':'Por reporte de la reunión';
+  if(pal)return v.inicio?'Solo palabra del inicio':'Solo palabra del final';return p.ingreso?'Sí':'No'}
+/* ---------- reporte de asistencia de Meet, Zoom o Teams ---------- */
+function minutosDe(v,h){const t=String(v??'').trim().toLowerCase();if(!t)return 0;
+  if(/^\d+([.,]\d+)?$/.test(t)){const n=parseFloat(t.replace(',','.'));return /(seg|second)/.test(h)?n/60:/(hora|hour)/.test(h)?n*60:n}
+  let m=t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);if(m)return m[3]!=null?(+m[1])*60+(+m[2])+(+m[3])/60:(+m[1])+(+m[2])/60;
+  let n=0;for(const[,x,u]of t.matchAll(/(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hora|horas|hour|hours|m|min|mins|minuto|minutos|minute|minutes|s|seg|sec|segundo|segundos|second|seconds)\b/g)){const q=parseFloat(x.replace(',','.'));n+=/^h/.test(u)?q*60:/^m/.test(u)?q:q/60}return n}
+function fechaDe(v){if(!v)return null;const d=new Date(String(v).replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/,'$3-$2-$1'));return isNaN(d)?null:d}
+async function leerReporte(f){let rows;
+  if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=[];for(const n of wb.SheetNames)rows.push(...X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}))}
+  else{const buf=new Uint8Array(await f.arrayBuffer());let t=buf[0]===0xFF&&buf[1]===0xFE?new TextDecoder('utf-16le').decode(buf):buf[0]===0xFE&&buf[1]===0xFF?new TextDecoder('utf-16be').decode(buf):new TextDecoder().decode(buf);
+    const L=t.replace(/^\uFEFF/,'').split(/\r?\n/),i=L.findIndex(l=>/(duraci|duration|tiempo)/i.test(l)&&/(nombre|name|participante|correo|email)/i.test(l));const Lh=L.slice(Math.max(0,i)),fin=Lh.findIndex((l,k)=>k>0&&!l.replace(/[\s,;]/g,''));rows=parseCSV((fin>0?Lh.slice(0,fin):Lh).join('\n'))}
+  rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));const hi=rows.findIndex(r=>{const H=r.map(norm);return H.some(h=>/(duracion|duration|tiempo)/.test(h))&&H.some(h=>/(nombre|name|participante|participant|correo|e-?mail)/.test(h))});
+  if(hi<0)return null;const H=rows[hi].map(norm),ix=re=>H.findIndex(h=>re.test(h));
+  const cN=ix(/^(nombre|name|full name|nombre completo|participante|participant|first name|nombre de pila)/),cA=ix(/(last name|apellido)/),cE=ix(/(correo|e-?mail|upn)/),cD=ix(/(duracion|duration|tiempo en)/),cJ=ix(/(join|unio|union|entrada|primera)/),cL=ix(/(leave|salida|exit|ultima|salio)/);
+  const P=new Map();for(const r of rows.slice(hi+1)){const nom=[cN>=0?r[cN]:'',cA>=0?r[cA]:''].join(' ').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim(),mail=cE>=0?String(r[cE]).trim().toLowerCase():'';
+    if(!nom&&!mail)continue;if(/^(total|resumen|summary)/i.test(nom)||/^\d+\.\s/.test(nom)||(cN>=0&&norm(nom)===H[cN]))continue;let m=cD>=0?minutosDe(r[cD],H[cD]):0;
+    if(!m&&cJ>=0&&cL>=0){const a=fechaDe(r[cJ]),b=fechaDe(r[cL]);if(a&&b&&b>a)m=(b-a)/60000}
+    const k=mail&&mail.includes('@')?mail:norm(nom);const o=P.get(k)||{nombre:nom,correo:mail.includes('@')?mail:'',min:0};o.min+=m;if(!o.nombre&&nom)o.nombre=nom;P.set(k,o)}
+  return[...P.values()].map(o=>({...o,min:Math.round(o.min)}))}
+function buscarInscrito(o){const pal=w=>norm(w).split(' ').filter(x=>x.length>1);
+  if(o.correo){const l=INS.filter(p=>norm(p.correo)===o.correo);if(l.length===1)return l[0]}
+  const d=digits(o.nombre);if(d.length>=6){const l=INS.filter(p=>digits(p.documento)===d);if(l.length===1)return l[0]}
+  const t=pal(o.nombre);if(t.length<2)return null;
+  let l=INS.filter(p=>{const q=pal(p.nombre);return t.every(x=>q.includes(x))});if(l.length===1)return l[0];if(l.length>1)return null;
+  l=INS.filter(p=>{const q=pal(p.nombre);return q.length>=2&&q.every(x=>t.includes(x))});return l.length===1?l[0]:null}
+$('#repF').onchange=async x=>{const f=x.target.files[0];x.target.value='';const e=ev();if(!f||!e)return;let R;
+  try{R=await leerReporte(f)}catch{toast('No se pudo leer el archivo.');return}
+  if(!R||!R.length){modal('<h2>No reconocí el reporte</h2><p>Sube el archivo de asistencia que descargas de Meet, Zoom o Teams (Excel o CSV). Debe tener una columna con el <b>nombre</b> o el <b>correo</b> y otra con la <b>duración</b>.</p>');return}
+  const M=R.map(o=>({...o,p:buscarInscrito(o)})),mx=Math.max(...R.map(o=>o.min)),def=Math.max(5,Math.round(mx*.7/5)*5);
+  const b=modal(`<h2>Reporte de la reunión</h2><p>El archivo trae <b>${R.length}</b> participantes. La persona que más tiempo estuvo duró <b>${mx} minutos</b>.</p>
+    <label>Tiempo mínimo para contar la asistencia (minutos)<input type=number id=repMin min=1 value="${def}" inputmode=numeric style="max-width:160px"></label><div id=repL></div><div class=row><button class="btn pri" id=repGo type=button></button></div><p id=repPr class=muted></p>`);
+  const pinta=()=>{const mn=Number(b.querySelector('#repMin').value)||0,ok=M.filter(o=>o.p&&o.min>=mn),poco=M.filter(o=>o.p&&o.min<mn),no=M.filter(o=>!o.p);
+    const fila=(o,t)=>`<div class=it><div><b>${esc(o.p?o.p.nombre:o.nombre)}</b><small>${o.p?'Doc. '+esc(o.p.documento)+' · ':''}${o.nombre&&o.p&&norm(o.nombre)!==norm(o.p.nombre)?'en la reunión: “'+esc(o.nombre)+'” · ':''}${o.correo?esc(o.correo)+' · ':''}${o.min} min</small></div>${t}</div>`;
+    b.querySelector('#repL').innerHTML=`<h3 style="font-size:17px">Cumplen el tiempo (${ok.length})</h3>${ok.map(o=>fila(o,'<span class="tag ok">Asistió</span>')).join('')||'<p class=muted>Nadie.</p>'}
+      ${poco.length?`<h3 style="font-size:17px">Estuvieron menos de ${mn} minutos (${poco.length})</h3>${poco.map(o=>fila(o,'<span class="tag warn">Poco tiempo</span>')).join('')}`:''}
+      ${no.length?`<h3 style="font-size:17px">No los encontré entre los inscritos (${no.length})</h3><p class=muted style="font-size:14px">Entraron con otro nombre o correo, o no se inscribieron. Revísalos: si alguno sí está inscrito, márcalo con su cédula en la Puerta o pídele que registre la palabra clave.</p>${no.map(o=>fila(o,'<span class=tag>Sin coincidencia</span>')).join('')}`:''}`;
+    const g=b.querySelector('#repGo');g.textContent=`Marcar asistencia de ${ok.length}`;g.disabled=!ok.length};
+  b.querySelector('#repMin').oninput=pinta;pinta();
+  b.querySelector('#repGo').onclick=async y=>{y.target.disabled=true;const mn=Number(b.querySelector('#repMin').value)||0,pr=b.querySelector('#repPr'),hoy=new Date().toISOString();let n=0;
+    const L=M.filter(o=>o.p);for(const o of L){const ok=o.min>=mn,d={virtual:{reporte:{min:o.min,ok,minimo:mn,fecha:hoy,por:me}}};if(ok&&!o.p.ingreso)d.ingreso={hora:hoy,por:me,acompIn:0,punto:'Virtual (reporte)'};
+      local(o.p.id,d);if(!await put('update','inscritos/'+o.p.id,d)){pr.textContent='Se detuvo. Intenta de nuevo.';y.target.disabled=false;return}if(ok)n++;pr.textContent=`Guardando… ${L.indexOf(o)+1} de ${L.length}`}
+    closeM();toast(`Listo: ${n} asistencia${n===1?'':'s'} marcada${n===1?'':'s'} según el reporte.`)}};
+function filas(e,l){const C=e.campos||[];return[['Código','Nombre','Documento','Celular','Correo',...C.map(c=>c.label),'Acompañantes inscritos','Nombres de acompañantes','Documentos de acompañantes','Total a pagar','Estado del pago','Medio de pago','Referencia','Valor pagado','Asistió','Hora de ingreso','Acompañantes que ingresaron','Punto de ingreso','Cómo se inscribió','Fecha de inscripción','Asociado','Autorización de datos',...(e.kitNombre?[e.kitNombre+': cantidad entregada','Hora de entrega']:[]),...(esV(e)||e.virtual?.on?['Asistencia virtual','Hora palabra del inicio','Hora palabra del final','Minutos según el reporte de la reunión']:[])],
+  ...l.map(p=>[p.codigo,p.nombre,p.documento,p.celular,p.correo,...C.map(c=>p.extra?.[c.id]||''),nA(p),(p.acomp||[]).map(a=>a.nombre).join(', '),(p.acomp||[]).map(a=>a.documento).join(', '),total(e,nA(p),p.asociado),PLAB[p.pago?.estado]||'Pendiente',p.pago?.medio||'',p.pago?.ref||'',p.pago?.estado==='verificado'?(p.pago.valor||0):0,p.ingreso?'Sí':'No',p.ingreso?new Date(p.ingreso.hora).toLocaleString('es-CO'):'',p.ingreso?(p.ingreso.acompIn??nA(p)):'',p.ingreso?.punto||'',p.origen==='puerta'?'En la puerta':p.origen==='importado'?'Importado':p.origen==='virtual'?'Al registrar asistencia virtual':'Inscripción',p.creado?new Date(p.creado).toLocaleString('es-CO'):'',p.asociado?'Sí':'No',p.autoriza?(p.autoriza.via==='importado'?'Externa (importado) ':'Sí, ')+new Date(p.autoriza.fecha).toLocaleDateString('es-CO'):'No',...(e.kitNombre?[p.kit?p.kit.n:0,p.kit?new Date(p.kit.hora).toLocaleString('es-CO'):'']:[]),...(esV(e)||e.virtual?.on?[estV(e,p),p.virtual?.inicio?new Date(p.virtual.inicio).toLocaleString('es-CO'):'',p.virtual?.fin?new Date(p.virtual.fin).toLocaleString('es-CO'):'',p.virtual?.reporte?p.virtual.reporte.min:'']:[])])]}
 
 /* ---------- comprobantes ---------- */
 const compLink=p=>p.pago?.comp&&/^[A-Za-z0-9_-]{8,64}$/.test(p.pago.comp)?`<a href="/_blob/${p.pago.comp}" target=_blank rel=noopener>Ver comprobante</a>`:'—';
