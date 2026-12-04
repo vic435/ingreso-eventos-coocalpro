@@ -26,7 +26,7 @@ const css=document.createElement('style');css.textContent=`
 #srvBox{position:fixed;inset:0;z-index:9000;background:#0009;display:grid;place-items:center;padding:10px}
 #srvBox>div{background:var(--panel,#fff);color:var(--ink,#1d2b3a);border:1px solid var(--line,#ccd);border-radius:12px;padding:22px 18px;width:min(720px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px;position:relative}
 #srvBox h2{margin:0}.uIt{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.uIt select{font:inherit;padding:7px;border-radius:6px;max-width:100%}#srvBox table{width:100%;border-collapse:collapse;font-size:15px}#srvBox td,#srvBox th{padding:8px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:middle}
-#srvBox .x{position:absolute;top:8px;right:10px;font-size:26px;background:none;border:0;color:inherit;cursor:pointer}
+#srvBox .x{position:sticky;top:-22px;justify-self:end;margin:-14px -6px -56px 0;z-index:3;width:44px;height:44px;font-size:26px;line-height:1;background:var(--panel,#fff);border:1px solid var(--line,#ccd);border-radius:50%;color:inherit;cursor:pointer;box-shadow:0 2px 8px #0003}
 #srvBox form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}#srvBox .e{color:#c62828;margin:0;font-size:14px}
 .srvYo{font-size:13px;color:#cfdcef;white-space:nowrap}#srvYo{flex-shrink:0;max-width:none}#srvYo .vivo{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:#1b8a3a;color:#fff;font-size:12px;font-weight:700}
 .eRes{display:flex;flex-wrap:wrap;gap:8px}.eRes span{background:var(--soft,#eef3fa);border-radius:8px;padding:6px 10px;font-size:14px}.eRes b{font-size:18px}
@@ -74,9 +74,10 @@ function ponerMenu(){let m=document.getElementById('srvYo');const brand=document
   if(!m){m=document.createElement('button');m.id='srvYo';m.type='button';m.className='chip';const ay=document.getElementById('ayudaBtn');brand.insertBefore(m,ay)}
   m.textContent=YO.nombre.split(' ')[0]+(YO.rol==='admin'?' · Admin':'');m.onclick=menu;
   if(YO.rol==='admin'){const v=document.createElement('span');v.className='vivo';v.hidden=!EL.length;v.textContent='● '+EL.length;m.appendChild(v);m.title=EL.length+' equipos en línea · ver en el menú'}}
-function caja(html){cerrarCaja();const d=document.createElement('div');d.id='srvBox';d.innerHTML=`<div role=dialog aria-modal=true><button class=x type=button aria-label=Cerrar>×</button>${html}</div>`;document.body.appendChild(d);
+function caja(html){document.getElementById('srvBox')?.remove();const d=document.createElement('div');d.id='srvBox';d.innerHTML=`<div role=dialog aria-modal=true><button class=x type=button aria-label=Cerrar>×</button>${html}</div>`;document.body.appendChild(d);window.capaAbre?.();
   d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('x'))cerrarCaja()});return d.firstElementChild}
-function cerrarCaja(){document.getElementById('srvBox')?.remove()}
+function cerrarCaja(){const d=document.getElementById('srvBox');if(!d)return;d.remove();setTimeout(()=>window.capaCierra?.(),0)}
+window.cerrarCaja=cerrarCaja;
 function menu(){const b=caja(`<h2>${esc(YO.nombre)}</h2><p class=muted style="margin:0">Usuario <b>${esc(YO.usuario)}</b> · ${YO.rol==='admin'?'Administrador':'Puerta e inscripción'}</p>
   <div class=row>${YO.rol==='admin'?'<button class="btn pri" id=mEl type=button>En línea ahora</button><button class="btn pri" id=mUs type=button>Usuarios del equipo</button>':''}<button class=btn id=mCl type=button>Cambiar mi contraseña</button><button class="btn ghost" id=mSa type=button>Cerrar sesión</button></div>`);
   b.querySelector('#mSa').onclick=async()=>{try{await api('POST','/api/salir')}catch{}location.reload()};
