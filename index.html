@@ -442,12 +442,14 @@ function asoLlenar(){const f=$('#fIns');if(!f.elements.documento||f.dataset.id)r
   for(const[k,v]of [['nombre',a.n],['celular',a.cel],['correo',a.mail]]){const el=f.elements[k];if(el&&v&&!el.value.trim()){el.value=v;el.dataset.auto='aso';n++}}return n}
 $('#fIns').addEventListener('input',x=>{if(AUTOF.includes(x.target.name))delete x.target.dataset.auto});
 function asoUI(){const f=$('#fIns'),m=$('#asoMsg');if(!m||!f.elements.documento)return;const s=asoEstado(f.elements.documento.value),ll=asoLlenar();
-  if(!s)m.hidden=true;else{m.hidden=false;m.className='asomsg '+(s.ok?'ok':s.n?'warn':'');m.textContent=s.ok?'✓ Asociado activo: '+s.n+(f.dataset.asoDoc?'. Completé sus datos desde la base de asociados: si el celular o el correo cambiaron, corríjalos aquí.':''):s.n?'Está en la base de asociados con estado “'+s.est+'”: no recibe tarifa de asociado.':'No aparece en la base de asociados.'}
+  if(!s)m.hidden=true;else{m.hidden=false;m.className='asomsg '+(s.ok?'ok':s.n?'warn':'');m.textContent=s.ok?'✓ Asociado activo: '+s.n+(f.dataset.asoDoc?'. Completé sus datos desde la base de asociados: si el celular o el correo cambiaron, corríjalos aquí.':''):s.n?'Está en la base de asociados con estado “'+s.est+'”: no recibe tarifa de asociado.':'No es asociado: no aparece en la base de asociados.'}
   const c=campoAso(ev()),sel=c&&f.elements['x_'+c.id];if(s&&sel)sel.value=s.ok?'Sí':'No';
+  /* con la base cargada no se pregunta si es asociado: se sabe por la cédula */
+  if(sel){const lb=sel.closest('label');if(lb)lb.hidden=!!ASO.size;if(ASO.size&&!s)sel.value=''}
   const t=$('#tot');if(t)t.textContent=money(total(ev(),acRead().length,formAso()))}
 $('#fIns').addEventListener('input',x=>{const n=x.target.name||'';if(n==='documento'||n.startsWith('x_'))asoUI()});
 function rAso(){const st=$('#asoSt');if(!st)return;const act=[...ASO.values()].filter(a=>!INACT.test(norm(a.est))).length;
-  st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
+  st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}. En la inscripción ya no se pregunta “¿Es asociado(a)?”: se sabe por la cédula.`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
   $('#asoDel').hidden=!asoMeta}
 $('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let rows;
   try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
@@ -654,7 +656,8 @@ $('#fIns').addEventListener('click',x=>{const b=x.target.closest('button');if(!b
 $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.target,e=ev();if(!e)return;
   const v=n=>(f.elements[n]?.value||'').trim(),id=f.dataset.id,old=id?INS.find(p=>p.id===id):null;
   if(!v('nombre')||!v('documento')){toast('Faltan el nombre o el documento.');return}
-  for(const c of e.campos||[])if(c.req&&!v('x_'+c.id)){toast('Falta responder: '+c.label);f.elements['x_'+c.id]?.focus();return}
+  const cAso=ASO.size?campoAso(e):null;
+  for(const c of e.campos||[])if(c.req&&c!==cAso&&!v('x_'+c.id)){toast('Falta responder: '+c.label);f.elements['x_'+c.id]?.focus();return}
   if(!f.elements.autoriza?.checked){toast('Falta la autorización de tratamiento de datos personales (Ley 1581 de 2012).');f.elements.autoriza?.focus();return}
   const doc=digits(v('documento'))||v('documento');
   const dup=INS.find(p=>p.id!==id&&(digits(p.documento)||p.documento)===doc);
@@ -665,7 +668,7 @@ $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.targ
   if(!id&&e.cerrado&&!fromDoor&&!await ask('Las inscripciones de este evento están cerradas. ¿Inscribir de todas formas?'))return;
   if(Number(e.cupo)){const usados=INS.filter(p=>p.id!==id).reduce((s,p)=>s+1+nA(p),0);if(usados+1+acomp.length>e.cupo&&!await ask(`Se pasa del cupo: ya hay ${usados} de ${e.cupo} personas. ¿Inscribir de todas formas?`))return}
   const extra={};for(const c of e.campos||[])extra[c.id]=v('x_'+c.id);
-  const aso=formAso(),t=total(e,acomp.length,aso),medio=v('medio');
+  const aso=formAso();if(cAso)extra[cAso.id]=aso?'Sí':'No';const t=total(e,acomp.length,aso),medio=v('medio');
   const pago=t<=0?{estado:'no_aplica',valor:0}:{estado:medio.startsWith('Cortesía')?'cortesia':f.elements.verif?.checked?'verificado':'pendiente',medio,ref:v('ref'),valor:t,
     ...((f.elements.verif?.checked||medio.startsWith('Cortesía'))&&old?.pago?.estado!=='verificado'?{por:me,fechaVer:new Date().toISOString()}:{})};
   if(old?.pago?.comp&&t>0)pago.comp=old.pago.comp;const compF=f.elements.comp?.files?.[0];
