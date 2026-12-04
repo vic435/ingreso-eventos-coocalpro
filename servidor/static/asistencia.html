@@ -63,7 +63,7 @@ async function cargar(){let r;try{r=await fetch('/api/asistencia/'+encodeURIComp
   const d=await r.json().catch(()=>({}));if(!r.ok){$('#tit').textContent='Enlace no disponible';$('#sub').textContent=d.message||'';return}
   info=d;document.title='Asistencia · '+d.nombre;$('#tit').textContent=d.nombre;
   if(d.imagen){const b=$('#ban');b.src='/api/asistencia/'+encodeURIComponent(eid)+'/imagen';b.onload=()=>b.hidden=false}
-  if(d.estado==='antes'){$('#sub').innerHTML='El registro abre el <b>'+esc(hTxt(d.abre))+'</b>. Vuelve a este enlace a esa hora.';return}
+  if(d.estado==='antes'){$('#sub').innerHTML='El registro abre el <b>'+esc(hTxt(d.abre).replace(/\.$/,''))+'</b>. Vuelve a este enlace a esa hora.';return}
   if(d.estado==='despues'){$('#sub').textContent='El registro de asistencia ya se cerró.';return}
   $('#sub').textContent=d.cierra?'Puedes registrarte hasta el '+hTxt(d.cierra):'';
   if(d.dos)$('#ayuda').textContent='Hay dos palabras clave: una al inicio y otra al final de la capacitación. Escribe la que acaban de decir.';
