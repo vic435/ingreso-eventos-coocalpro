@@ -2,6 +2,9 @@
    y recibe los cambios de los demás equipos al instante. */
 (function(){
 window.SRV_ASIS=true; // este servidor tiene la página pública de asistencia virtual
+/* no mostrar la aplicación hasta saber si hay sesión: así no se ve un momento antes de pedir el usuario */
+const listoSesion=()=>document.documentElement.classList.remove('srv-espera');
+/* la clase srv-espera y su estilo van en <head> (construir.py) para que se apliquen antes de pintar */
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function merge(a,b){const o={...a};for(const k in b){const v=b[k];o[k]=v&&typeof v==='object'&&!Array.isArray(v)&&o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?merge(o[k],v):v}return o}
@@ -62,10 +65,10 @@ function pantallaLogin(modo,error){let el=document.getElementById('srvLogin');if
     try{if(modo==='config')await api('POST','/api/configurar',{codigo:v('codigo'),nombre:v('nombre'),usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
       else if(modo==='recuperar')await api('POST','/api/recuperar',{usuario:v('usuario').toLowerCase(),codigo:v('codigo'),nueva:f.elements.clave.value});
       else await api('POST','/api/login',{usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
-      YO=await api('GET','/api/yo');el.remove();despuesLogin()}
+      YO=await api('GET','/api/yo');el.remove();listoSesion();despuesLogin()}
     catch(e){b.disabled=false;f.querySelector('.e').textContent=e.message||'No se pudo entrar.'}}}
 function pedirLogin(){if(document.getElementById('srvLogin'))return;if(es){es.close();es=null}pantallaLogin('login','Tu sesión terminó. Vuelve a entrar.')}
-async function asegurarSesion(){try{YO=await api('GET','/api/yo');return}catch{}
+async function asegurarSesion(){try{YO=await api('GET','/api/yo');listoSesion();return}catch{}
   let est={configurado:true};try{est=await api('GET','/api/estado')}catch{}
   await new Promise(r=>{resolverLogin=r;pantallaLogin(est.configurado?'login':'config')})}
 function despuesLogin(){document.body.classList.toggle('rol-puerta',YO.rol!=='admin');ponerMenu();setTimeout(leerEnLinea,1500);if(resolverLogin){const r=resolverLogin;resolverLogin=null;r()}else{cargarTodo().then(conectar).catch(()=>{})}}
