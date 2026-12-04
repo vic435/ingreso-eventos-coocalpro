@@ -770,8 +770,8 @@ $('#nuevoEv').onclick=()=>evForm(null);
 /* enlace público para registrar la asistencia de una capacitación virtual */
 const urlVirtual=e=>location.origin+'/asistencia/'+e.id;
 const fhTxt=v=>v?new Date(v).toLocaleString('es-CO',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
-function enlaceVirtual(e){if(!e)return;const v=e.virtual||{},u=urlVirtual(e);
-  const b=modal(`<h2>Enlace de asistencia virtual</h2><p>Pega este enlace en el chat de la reunión. Cada persona escribe su cédula y la palabra clave.</p>
+function enlaceVirtual(e,nuevo){if(!e)return;const v=e.virtual||{},u=urlVirtual(e);
+  const b=modal(`<h2>${nuevo?'✓ Listo: este es el enlace de asistencia':'Enlace de asistencia virtual'}</h2>${nuevo?'<p class=muted>Se creó al guardar la capacitación. Siempre lo encuentras en la tarjeta del evento, botón <b>Enlace de asistencia virtual</b>.</p>':''}<p>Pega este enlace en el chat de la reunión. Cada persona escribe su cédula y la palabra clave.</p>
     <div class=qrbox><div class=qr>${qrSvg(u)}</div><div style="display:grid;gap:10px"><input readonly value="${esc(u)}" onclick="this.select()"><div class=row><button class="btn pri" id=vCopy type=button>Copiar enlace</button><a class=btn href="${esc(u)}" target=_blank rel=noopener>Abrir</a></div></div></div>
     <p><b>Palabra del inicio:</b> ${esc(v.clave1||'—')}${v.clave2?` · <b>Palabra del final:</b> ${esc(v.clave2)}`:''}</p>
     <p class=muted>${v.abre?'Abre: '+esc(fhTxt(v.abre)):'Abre: ya'}${v.cierra?' · Cierra: '+esc(fhTxt(v.cierra)):' · Sin hora de cierre'}${v.nuevos?' · Deja registrarse a quien no esté inscrito':' · Solo personas inscritas'}</p>
@@ -835,7 +835,8 @@ function evForm(e){
       const bt=f.querySelector('button.pri');bt.disabled=true;bt.textContent='Subiendo imagen…';
       try{const bl=await achicar(fi,2000);const r=await AS.upload(bl,{type:bl.type||fi.type});data.imagen=r.id}
       catch(er){bt.disabled=false;bt.textContent=nuevo?'Crear evento':'Guardar cambios';toast(er?.code==='too_large'?'La imagen es muy pesada (máximo 20 MB).':'No se pudo subir la imagen. Intenta de nuevo.');return}}
-    closeM();if(await put('set','eventos/'+id,data)){toast(e.id?'Evento actualizado.':'Evento creado.');if(!e.id)pick(id)}};
+    closeM();if(await put('set','eventos/'+id,data)){toast(e.id?'Evento actualizado.':'Evento creado.');if(!e.id)pick(id);
+      if(data.virtual?.on&&window.SRV_ASIS&&!e.virtual?.on)setTimeout(()=>enlaceVirtual({...data,id},true),300)}};
 }
 
 /* ---------- INSCRIPCIÓN ---------- */
