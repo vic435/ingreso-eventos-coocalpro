@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Registro de asistencia · Coocalpro</title>
+<link rel="icon" href="/simbolo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--acc:#044593;--grn:#9fbb33;--ink:#0f1e33;--mut:#536b85;--line:#cfd8e4}
+*{box-sizing:border-box}
+body{margin:0;font-family:Ubuntu,system-ui,sans-serif;background:#eef1f6;color:var(--ink);font-size:17px;line-height:1.45}
+header{background:var(--acc);padding:14px 18px;display:flex;justify-content:center;border-bottom:6px solid var(--grn)}
+header img{height:46px}
+main{max-width:480px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
+.ban{width:100%;border-radius:10px;display:block}
+.card{background:#fff;border-radius:12px;padding:22px 18px;box-shadow:0 4px 18px #0f1e3314;display:grid;gap:14px}
+h1{margin:0;font-size:23px;color:var(--acc)}h2{margin:0;font-size:20px}
+p{margin:0}.mut{color:var(--mut);font-size:15px}
+label{display:grid;gap:6px;font-weight:500}
+input[type=text],input[type=tel],input[type=email],input:not([type]){font:inherit;padding:13px 12px;border:1px solid #b8c4d3;border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid #3d7fd655;border-color:var(--acc)}
+.big{font-size:22px;letter-spacing:.04em}
+button{font:inherit;font-weight:700;padding:14px;border:0;border-radius:8px;background:var(--acc);color:#fff;cursor:pointer;width:100%}
+button:disabled{opacity:.6}button.sec{background:#e6edf6;color:var(--acc)}
+.e{color:#b3261e;font-size:15px;margin:0;min-height:1em}
+.ok{border-left:6px solid #1b8a3a}.ok h2{color:#1b8a3a}
+.av{border-left:6px solid #c98a00}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;color:var(--mut)}.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.chk b{color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="/logo-blanco.png" alt="Coocalpro"></header>
+<main>
+<img id="ban" class="ban" alt="" hidden>
+<div class="card" id="cab"><p class="mut">Registro de asistencia</p><h1 id="tit">Cargando…</h1><p class="mut" id="sub"></p></div>
+<form class="card" id="f" novalidate hidden>
+  <label>Tu número de cédula<input name="documento" class="big" inputmode="numeric" autocomplete="off" required></label>
+  <label>Palabra clave<input name="palabra" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+  <p class="mut" id="ayuda">La dicen durante la capacitación.</p>
+  <div id="nuevo" hidden style="display:grid;gap:14px">
+    <p id="nuevoMsg"></p>
+    <label>Nombre completo<input name="nombre" autocomplete="name"></label>
+    <label>Celular<input name="celular" type="tel" inputmode="tel" autocomplete="tel"></label>
+    <label>Correo<input name="correo" type="email" autocomplete="email"></label>
+    <label class="chk"><input type="checkbox" name="autoriza"><span><b>Autorizo el tratamiento de mis datos personales.</b> Autorizo a COOCALPRO, Cooperativa de Ahorro y Crédito, para recolectar, guardar y usar mis datos personales (nombre, documento, celular y correo, y los de mis acompañantes) con el fin de gestionar mi inscripción, pago e ingreso a esta capacitación y enviarme información relacionada, según la Ley 1581 de 2012 y su política de tratamiento de datos. Puedo conocer, actualizar, corregir o pedir que se borren mis datos.</span></label>
+  </div>
+  <p class="e" id="err"></p>
+  <button id="go">Registrar mi asistencia</button>
+</form>
+<div class="card" id="res" hidden></div>
+</main>
+<script>
+const eid=location.pathname.split('/').filter(Boolean).pop(),$=s=>document.querySelector(s),f=$('#f'),LK='asis-doc-'+eid;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hTxt=v=>{if(!v)return'';const d=new Date(v);return d.toLocaleString('es-CO',{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})};
+let info=null;
+async function cargar(){let r;try{r=await fetch('/api/asistencia/'+encodeURIComponent(eid))}catch{$('#tit').textContent='Sin conexión';$('#sub').textContent='Revisa el internet y vuelve a abrir el enlace.';return}
+  const d=await r.json().catch(()=>({}));if(!r.ok){$('#tit').textContent='Enlace no disponible';$('#sub').textContent=d.message||'';return}
+  info=d;document.title='Asistencia · '+d.nombre;$('#tit').textContent=d.nombre;
+  if(d.imagen){const b=$('#ban');b.src='/api/asistencia/'+encodeURIComponent(eid)+'/imagen';b.onload=()=>b.hidden=false}
+  if(d.estado==='antes'){$('#sub').innerHTML='El registro abre el <b>'+esc(hTxt(d.abre))+'</b>. Vuelve a este enlace a esa hora.';return}
+  if(d.estado==='despues'){$('#sub').textContent='El registro de asistencia ya se cerró.';return}
+  $('#sub').textContent=d.cierra?'Puedes registrarte hasta el '+hTxt(d.cierra):'';
+  if(d.dos)$('#ayuda').textContent='Hay dos palabras clave: una al inicio y otra al final de la capacitación. Escribe la que acaban de decir.';
+  f.hidden=false;const g=localStorage.getItem(LK);if(g){f.documento.value=g;f.palabra.focus()}else f.documento.focus()}
+f.onsubmit=async x=>{x.preventDefault();const e=$('#err'),b=$('#go');e.textContent='';
+  const body={documento:f.documento.value.trim(),palabra:f.palabra.value.trim()};
+  if(!/\d{4,}/.test(body.documento.replace(/\D/g,''))){e.textContent='Escribe tu número de cédula, solo números.';f.documento.focus();return}
+  if(!body.palabra){e.textContent='Escribe la palabra clave.';f.palabra.focus();return}
+  if(!$('#nuevo').hidden){Object.assign(body,{nombre:f.nombre.value.trim(),celular:f.celular.value.trim(),correo:f.correo.value.trim(),autoriza:f.autoriza.checked});
+    if(!body.nombre){e.textContent='Escribe tu nombre completo.';f.nombre.focus();return}
+    if(!body.autoriza){e.textContent='Para registrarte debes autorizar el tratamiento de tus datos.';return}}
+  b.disabled=true;let r,d;try{r=await fetch('/api/asistencia/'+encodeURIComponent(eid),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});d=await r.json()}catch{e.textContent='No hay conexión. Intenta de nuevo.';b.disabled=false;return}
+  b.disabled=false;
+  if(r.ok&&d.faltan){$('#nuevo').hidden=false;$('#nuevoMsg').textContent=d.mensaje;f.nombre.focus();return}
+  if(!r.ok){e.textContent=d.message||'No se pudo registrar.';return}
+  localStorage.setItem(LK,body.documento.replace(/\D/g,''));f.hidden=true;const R=$('#res');R.hidden=false;
+  const falta=d.dos&&!d.completa;R.className='card '+(falta?'av':'ok');
+  R.innerHTML=falta?(d.cual==='inicio'?`<h2>✓ Listo, ${esc(d.nombre)}</h2><p>Registramos tu llegada.</p><p><b>No cierres la reunión:</b> al final de la capacitación darán otra palabra clave. Vuelve a este enlace y escríbela para completar tu asistencia.</p>`
+      :`<h2>Registramos la palabra del final</h2><p>${esc(d.nombre)}, nos falta la palabra del inicio. Si la tienes, escríbela también.</p>`)+'<button class=sec id=otra type=button>Escribir otra palabra clave</button>'
+    :`<h2>✓ Asistencia registrada</h2><p>Gracias, ${esc(d.nombre)}. ${d.ya?'Ya estaba registrada.':'Tu asistencia a la capacitación quedó completa.'}</p>`;
+  const o=$('#otra');if(o)o.onclick=()=>{R.hidden=true;f.hidden=false;f.palabra.value='';$('#nuevo').hidden=true;f.palabra.focus()}};
+cargar();
+</script>
+</body>
+</html>

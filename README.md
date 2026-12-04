@@ -45,6 +45,10 @@ En la VPS corre dentro de **EasyPanel**, como el servicio `ingreso-eventos` del 
 - Almacenamiento: montaje de enlace `/var/lib/ingreso-eventos` → `/data` (base de datos y archivos).
 - Actualizar: `python servidor/construir.py`, armar el zip con esos archivos, subirlo en EasyPanel (Fuente → Subir) e **Implementar**.
 
+### Capacitaciones virtuales (solo versión servidor)
+
+En el evento, sección **Capacitación virtual**: horas de apertura y cierre del registro, palabra clave del inicio y, si se quiere, la del final. El botón **Enlace de asistencia virtual** de la tarjeta del evento da el enlace público `/asistencia/<id del evento>` (con QR) para pegar en el chat de Meet, Zoom o Teams. Cada persona escribe su cédula y la palabra; el servidor (`/api/asistencia/<id>`) revisa la hora y la palabra, sin mostrarla, y marca `virtual.inicio` / `virtual.fin` e `ingreso` en la inscripción. Diez palabras equivocadas desde la misma conexión la bloquean 5 minutos. La página está en `servidor/asistencia-pagina.html` (construir.py la copia a `static/asistencia.html`).
+
 ### Olvidé la contraseña
 
 - Si hay otro administrador: **Usuarios del equipo → Nueva contraseña**.

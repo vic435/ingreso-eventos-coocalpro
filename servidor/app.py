@@ -397,6 +397,137 @@ async def archivo(fid: str, request: Request):
     if not r or not f.exists(): return err('invalid_argument', 'No se encontró el archivo.', 404)
     return FileResponse(f, media_type=r['tipo'], headers={'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'inline'})
 
+# ---------- asistencia virtual (página pública con palabra clave) ----------
+BOGOTA = timezone(timedelta(hours=-5))
+ALF_COD = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+def solo_digitos(v): return re.sub(r'\D', '', str(v or ''))
+def clave_norm(v):
+    import unicodedata
+    v = unicodedata.normalize('NFD', str(v or '')).encode('ascii', 'ignore').decode()
+    return re.sub(r'[^A-Z0-9]', '', v.upper())
+def hora_local(v):
+    try: return datetime.fromisoformat(v).replace(tzinfo=BOGOTA)
+    except Exception: return None
+
+def evento_virtual(eid):
+    if not SEG.match(eid or ''): return None
+    r = db.execute('SELECT data FROM docs WHERE path=?', ('eventos/' + eid,)).fetchone()
+    if not r: return None
+    e = json.loads(r['data'])
+    return e if (e.get('virtual') or {}).get('on') else None
+
+def ventana(e):
+    v = e['virtual']; a, c = hora_local(v.get('abre')), hora_local(v.get('cierra')); n = datetime.now(BOGOTA)
+    if a and n < a: return 'antes'
+    if c and n > c: return 'despues'
+    return 'abierta'
+
+def en_base(doc):
+    for r in db.execute("SELECT data FROM docs WHERE col='asociados'"):
+        for it in json.loads(r['data']).get('items', []):
+            k, *resto = str(it).split('|')
+            if k == doc: return {'n': resto[0] if resto else '', 'est': resto[1] if len(resto) > 1 else ''}
+    return None
+
+def es_asociado(doc):
+    a = en_base(doc)
+    return bool(a) and not re.search(r'(inact|retir|exclu|suspend|cancel|bloq|fallec)', clave_norm(a['est']).lower())
+
+def pila(nombre, doc):
+    # igual que en la app: en la base el nombre viene con los apellidos primero
+    w = str(nombre or '').split()
+    if not w: return ''
+    a = en_base(doc)
+    if not a or clave_norm(a['n']) != clave_norm(nombre) or len(w) < 2: return w[0]
+    t, pre = [], ''
+    for x in w:
+        if re.fullmatch(r'(de|del|la|las|los|y|san|da|van|von|mc)', x.lower()): pre += x + ' '; continue
+        t.append(pre + x); pre = ''
+    return t[2] if len(t) >= 3 else t[-1]
+
+def total_evento(e, aso):
+    va = e.get('valorAso')
+    return int(float(va or 0) if aso and va not in ('', None) else float(e.get('valor') or 0))
+
+@app.get('/api/asistencia/{eid}')
+async def asistencia_info(eid: str):
+    e = evento_virtual(eid)
+    if not e: return err('not_found', 'Este enlace de asistencia no existe o ya no está activo.', 404)
+    v = e['virtual']
+    return {'nombre': e.get('nombre', ''), 'fecha': e.get('fecha', ''), 'hora': e.get('hora', ''), 'estado': ventana(e),
+            'abre': v.get('abre', ''), 'cierra': v.get('cierra', ''), 'dos': bool(v.get('clave2')), 'nuevos': bool(v.get('nuevos')),
+            'imagen': bool(e.get('imagen'))}
+
+@app.post('/api/asistencia/{eid}')
+async def asistencia_marcar(eid: str, request: Request):
+    ip = request.client.host if request.client else '?'
+    if bloqueado('asis' + ip): return err('denied', 'Demasiados intentos con la palabra equivocada. Espera 5 minutos.', 429)
+    e = evento_virtual(eid)
+    if not e: return err('not_found', 'Este enlace de asistencia no existe o ya no está activo.', 404)
+    st = ventana(e)
+    if st == 'antes': return err('denied', 'El registro de asistencia todavía no está abierto.', 403)
+    if st == 'despues': return err('denied', 'El registro de asistencia ya se cerró.', 403)
+    d, er = await leer_json(request)
+    if er: return er
+    v = e['virtual']; pal = clave_norm(d.get('palabra'))
+    cual = 'inicio' if pal and pal == clave_norm(v.get('clave1')) else 'fin' if pal and v.get('clave2') and pal == clave_norm(v.get('clave2')) else None
+    if not cual:
+        # varias personas pueden compartir internet (misma IP): se bloquea a los 10 errores, no a los 5
+        n = FALLOS.get('asis' + ip, (0, 0))[0] + 1
+        FALLOS['asis' + ip] = (n, time.time() + 300 if n >= 10 else 0)
+        return err('invalid_argument', 'La palabra clave no es correcta. Escríbela tal como la dijeron en la capacitación.', 400)
+    FALLOS.pop('asis' + ip, None)
+    doc = solo_digitos(d.get('documento'))
+    if len(doc) < 4: return err('invalid_argument', 'Escribe tu número de cédula, solo números.', 400)
+    hora = ahora(); p = None
+    for r in db.execute("SELECT path, data FROM docs WHERE col='inscritos' AND json_extract(data,'$.eventoId')=?", (eid,)):
+        x = json.loads(r['data'])
+        if (x.get('docN') or solo_digitos(x.get('documento'))) == doc: p = (r['path'], x); break
+    if not p:
+        if not v.get('nuevos'):
+            return err('not_found', 'No encontramos tu cédula entre los inscritos de esta capacitación. Revisa el número o escríbele a Coocalpro.', 404)
+        nom = re.sub(r'\s+', ' ', str(d.get('nombre') or '')).strip()[:80]
+        if not nom:
+            return {'faltan': True, 'mensaje': 'No estás en la lista de inscritos. Completa tus datos para registrar tu asistencia.'}
+        if not d.get('autoriza'): return err('invalid_argument', 'Falta la autorización de tratamiento de datos personales.', 400)
+        aso = es_asociado(doc); t = total_evento(e, aso)
+        usados = {json.loads(r['data']).get('codigo') for r in db.execute("SELECT data FROM docs WHERE col='inscritos' AND json_extract(data,'$.eventoId')=?", (eid,))}
+        while True:
+            cod = ''.join(secrets.choice(ALF_COD) for _ in range(6))
+            if cod not in usados: break
+        rec = {'eventoId': eid, 'codigo': cod, 'nombre': nom, 'documento': doc, 'docN': doc,
+               'celular': str(d.get('celular') or '').strip()[:30], 'correo': str(d.get('correo') or '').strip()[:80],
+               'extra': {}, 'acomp': [], 'asociado': aso,
+               'pago': {'estado': 'pendiente', 'valor': t} if t > 0 else {'estado': 'no_aplica', 'valor': 0},
+               'autoriza': {'fecha': hora, 'por': 'virtual', 'via': 'virtual'},
+               'ingreso': {'hora': hora, 'por': 'virtual', 'acompIn': 0, 'punto': 'Virtual'},
+               'virtual': {cual: hora}, 'origen': 'virtual', 'creado': hora, 'creadoPor': 'virtual'}
+        registrar('inscritos/' + nuevo_id(), rec, 'virtual')
+        return {'ok': True, 'nombre': nom.split(' ')[0], 'cual': cual, 'dos': bool(v.get('clave2')), 'completa': not v.get('clave2')}
+    path, x = p
+    vx = dict(x.get('virtual') or {})
+    ya = cual in vx
+    if not ya: vx[cual] = hora
+    cambio = {'virtual': vx}
+    if not x.get('ingreso'): cambio['ingreso'] = {'hora': hora, 'por': 'virtual', 'acompIn': 0, 'punto': 'Virtual'}
+    if not ya or 'ingreso' in cambio: registrar(path, merge(x, cambio), 'virtual')
+    dos = bool(v.get('clave2'))
+    return {'ok': True, 'ya': ya, 'nombre': pila(x.get('nombre'), doc), 'cual': cual, 'dos': dos,
+            'completa': (not dos) or ('inicio' in vx and 'fin' in vx)}
+
+@app.get('/api/asistencia/{eid}/imagen')
+async def asistencia_imagen(eid: str):
+    e = evento_virtual(eid)
+    m = re.match(r'^([A-Za-z0-9_-]{6,60})$', str((e or {}).get('imagen') or ''))
+    f = ARCH / m.group(1) if m else None
+    if not f or not f.exists(): return err('not_found', 'No existe.', 404)
+    r = db.execute('SELECT tipo FROM archivos WHERE id=?', (m.group(1),)).fetchone()
+    return FileResponse(f, media_type=r['tipo'] if r else 'image/jpeg', headers={'Cache-Control': 'public, max-age=3600'})
+
+@app.get('/asistencia/{eid}')
+async def asistencia_pagina(eid: str):
+    return FileResponse(STATIC / 'asistencia.html', headers={'Cache-Control': 'no-cache'})
+
 # ---------- página ----------
 @app.get('/salud')
 async def salud(): return {'ok': True}

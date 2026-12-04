@@ -20,6 +20,7 @@ rep("<h3>Tu equipo</h3><p>Comparte la app desde el botón <b>Compartir</b> de Cl
     "<h3>Tu equipo</h3><p>Cada persona entra con su usuario y contraseña. Un administrador los crea en el botón con su nombre, arriba, → <b>Usuarios del equipo</b>. "
     "Rol <b>Puerta e inscripción</b> para quien inscribe, verifica pagos y registra ingresos; <b>Administrador</b> para quien crea eventos y carga la base de asociados.</p>")
 open(os.path.join(st, 'index.html'), 'w', encoding='utf-8').write(s)
+shutil.copy(os.path.join(aqui, 'asistencia-pagina.html'), os.path.join(st, 'asistencia.html'))
 for f in ('logo.png', 'logo-blanco.png', 'simbolo.png'):
     shutil.copy(os.path.join(raiz, f), os.path.join(st, f))
 print('ok', len(s))

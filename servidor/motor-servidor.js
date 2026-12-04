@@ -1,6 +1,7 @@
 /* Motor del servidor: la app guarda en el servidor de Coocalpro, con usuario y contraseña,
    y recibe los cambios de los demás equipos al instante. */
 (function(){
+window.SRV_ASIS=true; // este servidor tiene la página pública de asistencia virtual
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function merge(a,b){const o={...a};for(const k in b){const v=b[k];o[k]=v&&typeof v==='object'&&!Array.isArray(v)&&o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?merge(o[k],v):v}return o}
