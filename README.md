@@ -44,3 +44,10 @@ En la VPS:
 - Código: `/opt/ingreso-eventos` · Datos (base de datos y archivos): `/var/lib/ingreso-eventos`
 - Contenedor `ingreso-eventos` en `172.17.0.1:8010`, ruta en `/etc/easypanel/traefik/config/ingreso-eventos.yml`
 - Actualizar: `python servidor/construir.py`, copiar `servidor/` a `/opt/ingreso-eventos`, `docker build -t ingreso-eventos:latest .` y volver a crear el contenedor con el mismo `docker run`.
+
+### Copias de seguridad en la VPS
+
+- `servidor/respaldo.sh`, instalado como `/usr/local/bin/respaldo-ingreso-eventos`, corre todos los días a las 2:30 a. m. (hora de Colombia) desde `/etc/cron.d/ingreso-eventos`.
+- Guarda `/var/backups/ingreso-eventos/ingreso-eventos_AAAA-MM-DD_HHMM.tgz` (base de datos + archivos) y conserva 30 días. Registro en `/var/log/respaldo-ingreso-eventos.log`.
+- Copia manual: `ssh coocalpro-vps /usr/local/bin/respaldo-ingreso-eventos`
+- Restaurar: detener el contenedor, extraer el `.tgz` en `/var/lib/ingreso-eventos` (`datos.db` y `archivos/`, dueño `10001`) y volver a iniciarlo.
