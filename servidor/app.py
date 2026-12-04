@@ -423,7 +423,7 @@ def ventana(e):
     return 'abierta'
 
 def en_base(doc):
-    for r in db.execute("SELECT data FROM docs WHERE col='asociados'"):
+    for r in db.execute("SELECT data FROM docs WHERE col='asociados' AND path!='asociados/lote-ejemplo'"):  # la de ejemplo es ficticia
         for it in json.loads(r['data']).get('items', []):
             k, *resto = str(it).split('|')
             if k == doc: return {'n': resto[0] if resto else '', 'est': resto[1] if len(resto) > 1 else ''}

@@ -600,26 +600,30 @@ const asoTag=p=>p.asociado?'<span class="tag ok">Asociado</span>':'';
 function subAso(){if(!db)return;db.collection('asociados').onSnapshot(s=>{const m=new Map();let fe='';
   for(const d of s.docs){const x=d.data();for(const it of x.items||[]){const[k,n,est,cel,mail]=String(it).split('|');if(k)m.set(k,{n:n||'',est:est||'',cel:cel||'',mail:mail||''})}if((x.fecha||'')>fe)fe=x.fecha}
   ASO=m;asoIds=s.docs.map(d=>d.id);asoMeta=m.size?{fecha:fe}:null;rAso();if(view==='inscribir')asoUI()},()=>{})}
-function asoEstado(doc){const k=digits(doc);if(!ASO.size||k.length<4)return undefined;const a=ASO.get(k);if(!a)return{ok:false};return{ok:!INACT.test(norm(a.est)),n:a.n,est:a.est}}
+/* la base de ejemplo (7 personas ficticias) solo vale para el evento de ejemplo, no para los eventos reales */
+const soloEj=()=>asoIds.length>0&&asoIds.every(i=>i==='lote-ejemplo');
+const baseReal=()=>ASO.size>0&&!soloEj();
+function baseOk(e=ev()){return ASO.size>0&&(!soloEj()||!!e?.ejemplo)}
+function asoEstado(doc){const k=digits(doc);if(!baseOk()||k.length<4)return undefined;const a=ASO.get(k);if(!a)return{ok:false};return{ok:!INACT.test(norm(a.est)),n:a.n,est:a.est}}
 function campoAso(e){return(e?.campos||[]).find(c=>c.tipo==='si_no'&&/asociad/.test(norm(c.label)))}
 function formAso(){const f=$('#fIns'),e=ev();if(!f||!f.elements.documento)return false;const s=asoEstado(f.elements.documento.value);if(s)return s.ok;const c=campoAso(e);return c?f.elements['x_'+c.id]?.value==='Sí':false}
 /* al escribir la cédula, completa nombre, celular y correo desde la base de asociados (se pueden corregir) */
 const AUTOF=['nombre','celular','correo'];
 function asoLlenar(){const f=$('#fIns');if(!f.elements.documento||f.dataset.id)return 0;const d=digits(f.elements.documento.value);if(d===f.dataset.ultDoc)return -1;f.dataset.ultDoc=d;
   for(const k of AUTOF){const el=f.elements[k];if(el?.dataset.auto){el.value='';delete el.dataset.auto}}
-  f.dataset.asoDoc='';acUlt='';const a=d.length>=4&&ASO.get(d);if(!a)return 0;f.dataset.asoDoc=d;let n=0;
+  f.dataset.asoDoc='';acUlt='';const a=d.length>=4&&baseOk()&&ASO.get(d);if(!a)return 0;f.dataset.asoDoc=d;let n=0;
   for(const[k,v]of [['nombre',a.n],['celular',a.cel],['correo',a.mail]]){const el=f.elements[k];if(el&&v&&!el.value.trim()){el.value=v;el.dataset.auto='aso';n++}}return n}
 $('#fIns').addEventListener('input',x=>{if(AUTOF.includes(x.target.name))delete x.target.dataset.auto});
 function asoUI(){const f=$('#fIns'),m=$('#asoMsg');if(!m||!f.elements.documento)return;const s=asoEstado(f.elements.documento.value),ll=asoLlenar();
   if(!s)m.hidden=true;else{m.hidden=false;m.className='asomsg '+(s.ok?'ok':s.n?'warn':'');m.textContent=s.ok?'✓ Asociado activo: '+s.n+(f.dataset.asoDoc?'. Completé sus datos desde la base de asociados: si el celular o el correo cambiaron, corríjalos aquí.':''):s.n?'Está en la base de asociados con estado “'+s.est+'”: no recibe tarifa de asociado.':'No es asociado: no aparece en la base de asociados.'}
   const c=campoAso(ev()),sel=c&&f.elements['x_'+c.id];if(s&&sel)sel.value=s.ok?'Sí':'No';
   /* con la base cargada no se pregunta si es asociado: se sabe por la cédula */
-  if(sel){const lb=sel.closest('label');if(lb)lb.hidden=!!ASO.size;if(ASO.size&&!s)sel.value=''}
+  if(sel){const lb=sel.closest('label');if(lb)lb.hidden=baseOk();if(baseOk()&&!s)sel.value=''}
   const t=$('#tot');if(t)t.textContent=money(total(ev(),acRead().length,formAso()))}
 $('#fIns').addEventListener('input',x=>{const n=x.target.name||'';if(n==='documento'||n.startsWith('x_'))asoUI()});
 function rAso(){const st=$('#asoSt');if(!st)return;const act=[...ASO.values()].filter(a=>!INACT.test(norm(a.est))).length;
-  st.innerHTML=asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}. En la inscripción ya no se pregunta “¿Es asociado(a)?”: se sabe por la cédula.`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
-  $('#asoDel').hidden=!asoMeta;$('#asoCmp').hidden=!asoMeta}
+  st.innerHTML=soloEj()?'<b>Todavía no está cargada la base real.</b> Solo están las '+ASO.size+' personas ficticias del evento de ejemplo. Toca <b>Cargar Excel de asociados</b> y elige el Excel de la cooperativa: así la inscripción reconoce a los asociados y completa sus datos con la cédula.':asoMeta?`<b>${ASO.size.toLocaleString('es-CO')}</b> asociados cargados${act!==ASO.size?' ('+act.toLocaleString('es-CO')+' activos)':''} · actualizada el ${esc(new Date(asoMeta.fecha).toLocaleDateString('es-CO'))}. En la inscripción ya no se pregunta “¿Es asociado(a)?”: se sabe por la cédula.`:'Aún no se ha cargado. Mientras tanto, la tarifa de asociado se aplica según la respuesta a “¿Es asociado(a)?” del formulario.';
+  $('#asoDel').hidden=!asoMeta;$('#asoCmp').hidden=!baseReal()}
 $('#asoFile').onchange=async x=>{const f=x.target.files[0];x.target.value='';if(!f||!db)return;let rows;
   try{if(/\.xlsx?$/i.test(f.name)){const X=await xl();const wb=X.read(await f.arrayBuffer());rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}else rows=parseCSV(await f.text())}catch{toast('No se pudo leer el archivo.');return}
   rows=(rows||[]).filter(r=>r.some(c=>String(c).trim()));const RD=/(documento|cedula|identificacion|^cc$|^nit|^doc)/;
@@ -773,7 +777,7 @@ function enlaceVirtual(e){if(!e)return;const v=e.virtual||{},u=urlVirtual(e);
     <p class=muted style="font-size:14px">Consejo: di la palabra en voz alta y no la escribas en el chat, para que solo la tenga quien está escuchando. Comparte la pantalla con el código QR si alguien entra desde el computador y quiere registrarse con el celular.</p>`);
   b.querySelector('#vCopy').onclick=async()=>{try{await navigator.clipboard.writeText(u);toast('Enlace copiado.')}catch{b.querySelector('input').select();toast('Selecciona y copia el enlace.')}}}
 function evForm(e){
-  const nuevo=!e;e=e||{campos:[{id:'c'+Math.random().toString(36).slice(2,8),label:'¿Es asociado(a) de la cooperativa?',tipo:'si_no',req:false}],maxAcomp:2,valor:0,valorAcomp:0};
+  const nuevo=!e;e=e||{campos:baseReal()?[]:[{id:'c'+Math.random().toString(36).slice(2,8),label:'¿Es asociado(a) de la cooperativa?',tipo:'si_no',req:false}],maxAcomp:2,valor:0,valorAcomp:0};
   const b=modal(`<h2>${e.id?'Editar evento':'Nuevo evento'}</h2>
   <form id=fEv style="display:grid;gap:12px" novalidate>
     <label><span class=req>Nombre del evento</span><input name=nombre value="${esc(e.nombre)}" required></label>
@@ -803,7 +807,8 @@ function evForm(e){
     <label>Tipo<select data-k=tipo><option value=texto ${c.tipo==='texto'?'selected':''}>Texto</option><option value=si_no ${c.tipo==='si_no'?'selected':''}>Sí / No</option><option value=opciones ${c.tipo==='opciones'?'selected':''}>Lista de opciones</option></select></label>
     <button type=button class="btn sm ghost" data-rm aria-label="Quitar pregunta">Quitar</button>
     <label style="grid-column:1/-1" ${c.tipo==='opciones'?'':'hidden'} data-op>Opciones, separadas por coma<input data-k=opciones value="${esc((c.opciones||[]).join(', '))}"></label>
-    <label class=chk style="grid-column:1/-1"><input type=checkbox data-k=req ${c.req?'checked':''}> Obligatoria</label></div>`;
+    <label class=chk style="grid-column:1/-1"><input type=checkbox data-k=req ${c.req?'checked':''}> Obligatoria</label>
+    ${baseReal()&&c.tipo==='si_no'&&/asociad/.test(norm(c.label))?'<p class=muted style="grid-column:1/-1;font-size:14px;margin:0">✓ Con la base de asociados cargada, esta pregunta <b>no se le muestra a nadie</b>: la app sabe si es asociado por la cédula. Puedes dejarla o quitarla.</p>':''}</div>`;
   C.innerHTML=(e.campos||[]).map(row).join('');
   b.querySelector('#addC').onclick=()=>{C.insertAdjacentHTML('beforeend',row({id:'c'+Math.random().toString(36).slice(2,8),label:'',tipo:'texto'}));C.lastElementChild.querySelector('input').focus()};
   C.addEventListener('click',x=>{if(x.target.dataset.rm!==undefined)x.target.closest('.cr').remove()});
@@ -861,7 +866,7 @@ $('#fIns').addEventListener('click',x=>{const b=x.target.closest('button');if(!b
 $('#fIns').addEventListener('submit',async x=>{x.preventDefault();const f=x.target,e=ev();if(!e)return;
   const v=n=>(f.elements[n]?.value||'').trim(),id=f.dataset.id,old=id?INS.find(p=>p.id===id):null;
   if(!v('nombre')||!v('documento')){toast('Faltan el nombre o el documento.');return}
-  const cAso=ASO.size?campoAso(e):null;
+  const cAso=baseOk(e)?campoAso(e):null;
   for(const c of e.campos||[])if(c.req&&c!==cAso&&!v('x_'+c.id)){toast('Falta responder: '+c.label);f.elements['x_'+c.id]?.focus();return}
   if(!f.elements.autoriza?.checked){toast('Falta la autorización de tratamiento de datos personales (Ley 1581 de 2012).');f.elements.autoriza?.focus();return}
   const doc=digits(v('documento'))||v('documento');
