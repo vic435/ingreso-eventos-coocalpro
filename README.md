@@ -38,16 +38,16 @@ La carpeta `servidor/` es la versión con servidor propio: usuarios con contrase
 | `servidor/motor-servidor.js` | Conecta la app con el servidor: inicio de sesión, usuarios y datos en vivo. |
 | `servidor/construir.py` | Genera `servidor/static/` a partir de `index.html`: `python servidor/construir.py` |
 | `servidor/Dockerfile` | Imagen del servidor. |
-| `servidor/traefik-ingreso-eventos.yml` | Ruta de Traefik (EasyPanel) para el dominio. |
 
-En la VPS:
-- Código: `/opt/ingreso-eventos` · Datos (base de datos y archivos): `/var/lib/ingreso-eventos`
-- Contenedor `ingreso-eventos` en `172.17.0.1:8010`, ruta en `/etc/easypanel/traefik/config/ingreso-eventos.yml`
-- Actualizar: `python servidor/construir.py`, copiar `servidor/` a `/opt/ingreso-eventos`, `docker build -t ingreso-eventos:latest .` y volver a crear el contenedor con el mismo `docker run`.
+En la VPS corre dentro de **EasyPanel**, como el servicio `ingreso-eventos` del proyecto `coocalpro` (la licencia gratuita permite solo 3 proyectos):
+- Enlace: https://coocalpro-ingreso-eventos.wcsjsk.easypanel.host (dominio del servicio, puerto 8000).
+- Fuente: **Subir** (zip con `Dockerfile`, `requirements.txt`, `app.py` y `static/`); compilación: Dockerfile.
+- Almacenamiento: montaje de enlace `/var/lib/ingreso-eventos` → `/data` (base de datos y archivos).
+- Actualizar: `python servidor/construir.py`, armar el zip con esos archivos, subirlo en EasyPanel (Fuente → Subir) e **Implementar**.
 
 ### Copias de seguridad en la VPS
 
 - `servidor/respaldo.sh`, instalado como `/usr/local/bin/respaldo-ingreso-eventos`, corre todos los días a las 2:30 a. m. (hora de Colombia) desde `/etc/cron.d/ingreso-eventos`.
 - Guarda `/var/backups/ingreso-eventos/ingreso-eventos_AAAA-MM-DD_HHMM.tgz` (base de datos + archivos) y conserva 30 días. Registro en `/var/log/respaldo-ingreso-eventos.log`.
 - Copia manual: `ssh coocalpro-vps /usr/local/bin/respaldo-ingreso-eventos`
-- Restaurar: detener el contenedor, extraer el `.tgz` en `/var/lib/ingreso-eventos` (`datos.db` y `archivos/`, dueño `10001`) y volver a iniciarlo.
+- Restaurar: detener el servicio en EasyPanel, extraer el `.tgz` en `/var/lib/ingreso-eventos` (`datos.db` y `archivos/`, dueño `10001`) y volver a iniciarlo (Implementar).
