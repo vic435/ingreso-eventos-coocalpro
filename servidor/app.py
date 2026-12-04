@@ -135,6 +135,29 @@ async def salir(request: Request):
     if t: db.execute('DELETE FROM sesiones WHERE token=?', (hashlib.sha256(t.encode()).hexdigest(),))
     resp = JSONResponse({'ok': True}); resp.delete_cookie('sesion', path='/'); return resp
 
+# Recuperar contraseña con un código de un solo uso que genera recuperar.py en el servidor.
+REC_FILE = DATA / 'recuperar.json'
+
+@app.post('/api/recuperar')
+async def recuperar(request: Request):
+    b = await request.json()
+    ip = request.client.host if request.client else '?'
+    if bloqueado('rec' + ip): return err('denied', 'Demasiados intentos. Espera 5 minutos.', 429)
+    usuario = str(b.get('usuario', '')).strip().lower()
+    codigo = re.sub(r'[^A-Z0-9]', '', str(b.get('codigo', '')).upper())
+    nueva = str(b.get('nueva', ''))
+    try: r = json.loads(REC_FILE.read_text())
+    except Exception: r = None
+    row = db.execute('SELECT * FROM usuarios WHERE usuario=? AND activo=1', (usuario,)).fetchone()
+    if (not r or r.get('expira', 0) < time.time() or not row or row['id'] != r.get('uid')
+            or not hmac.compare_digest(hashlib.sha256(codigo.encode()).hexdigest(), str(r.get('hash', '')))):
+        fallo('rec' + ip); return err('denied', 'El usuario o el código de recuperación no son correctos, o el código ya venció.', 403)
+    if len(nueva) < 8: return err('invalid_argument', 'La contraseña nueva debe tener al menos 8 caracteres.', 400)
+    db.execute('UPDATE usuarios SET hash=? WHERE id=?', (hash_clave(nueva), row['id']))
+    db.execute('DELETE FROM sesiones WHERE uid=?', (row['id'],))
+    REC_FILE.unlink(missing_ok=True); FALLOS.pop('rec' + ip, None)
+    resp = JSONResponse(publico(dict(row))); abrir_sesion(resp, row['id']); return resp
+
 @app.get('/api/yo')
 async def yo(request: Request):
     u = usuario_de(request)

@@ -45,6 +45,11 @@ En la VPS corre dentro de **EasyPanel**, como el servicio `ingreso-eventos` del 
 - Almacenamiento: montaje de enlace `/var/lib/ingreso-eventos` → `/data` (base de datos y archivos).
 - Actualizar: `python servidor/construir.py`, armar el zip con esos archivos, subirlo en EasyPanel (Fuente → Subir) e **Implementar**.
 
+### Olvidé la contraseña
+
+- Si hay otro administrador: **Usuarios del equipo → Nueva contraseña**.
+- Si no: en la VPS, `ssh coocalpro-vps 'docker exec $(docker ps -q -f name=coocalpro_ingreso-eventos) python recuperar.py USUARIO'` muestra un código de un solo uso (30 minutos). La persona toca **¿Olvidaste tu contraseña?** en la pantalla de entrada y escribe su usuario, el código y la contraseña nueva. Sin usuario, el comando lista los usuarios.
+
 ### Copias de seguridad en la VPS
 
 - `servidor/respaldo.sh`, instalado como `/usr/local/bin/respaldo-ingreso-eventos`, corre todos los días a las 2:30 a. m. (hora de Colombia) desde `/etc/cron.d/ingreso-eventos`.

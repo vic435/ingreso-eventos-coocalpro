@@ -22,7 +22,7 @@ const css=document.createElement('style');css.textContent=`
 #srvLogin img{height:64px;justify-self:center}#srvLogin h1{margin:0;font-size:22px;text-align:center;color:#044593}
 #srvLogin label{display:grid;gap:6px;font-weight:500;font-size:15px}#srvLogin input{font:inherit;padding:11px 12px;border:1px solid #b8c4d3;border-radius:8px;background:#fff;color:#1d2b3a;width:100%;box-sizing:border-box}
 #srvLogin button{font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#044593;color:#fff;cursor:pointer}#srvLogin button:disabled{opacity:.6}
-#srvLogin .e{color:#b3261e;font-size:14px;min-height:1em;margin:0}#srvLogin small{color:#536b85;text-align:center}
+#srvLogin .e{color:#b3261e;font-size:14px;min-height:1em;margin:0}#srvLogin a{color:#044593;text-align:center;font-size:14px}#srvLogin small{color:#536b85;text-align:center}
 #srvBox{position:fixed;inset:0;z-index:9000;background:#0009;display:grid;place-items:center;padding:10px}
 #srvBox>div{background:var(--panel,#fff);color:var(--ink,#1d2b3a);border:1px solid var(--line,#ccd);border-radius:12px;padding:22px 18px;width:min(720px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px;position:relative}
 #srvBox h2{margin:0}.uIt{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line,#ddd)}.uIt select{font:inherit;padding:7px;border-radius:6px;max-width:100%}#srvBox table{width:100%;border-collapse:collapse;font-size:15px}#srvBox td,#srvBox th{padding:8px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:middle}
@@ -47,10 +47,19 @@ function pantallaLogin(modo,error){let el=document.getElementById('srvLogin');if
   :`<form><img src="logo.png" alt="Coocalpro"><h1>Ingreso a eventos</h1>
     <label>Usuario<input name=usuario required autocapitalize=none autocomplete=username></label>
     <label>Contraseña<input name=clave type=password required autocomplete=current-password></label>
-    <p class=e>${esc(error||'')}</p><button>Entrar</button><small>Si no tienes usuario, pídelo al administrador de la app.</small></form>`;
+    <p class=e>${esc(error||'')}</p><button>Entrar</button><small>Si no tienes usuario, pídelo al administrador de la app.</small><a href=# id=olvido>¿Olvidaste tu contraseña?</a></form>`;
+  if(modo==='recuperar')el.innerHTML=`<form><img src="logo.png" alt="Coocalpro"><h1>Recuperar contraseña</h1>
+    <small style="text-align:left">Si hay otro administrador, pídele que te ponga una contraseña nueva (Usuarios del equipo → Nueva contraseña). Si no, pide un <b>código de recuperación</b> a quien maneja el servidor: vale 30 minutos y una sola vez.</small>
+    <label>Usuario<input name=usuario required autocapitalize=none autocomplete=username></label>
+    <label>Código de recuperación<input name=codigo required autocomplete=one-time-code autocapitalize=characters placeholder="ABCD-EFGH"></label>
+    <label>Contraseña nueva (mínimo 8 caracteres)<input name=clave type=password required minlength=8 autocomplete=new-password></label>
+    <p class=e>${esc(error||'')}</p><button>Cambiar contraseña y entrar</button><a href=# id=volver>Volver</a></form>`;
+  const ol=el.querySelector('#olvido');if(ol)ol.onclick=x=>{x.preventDefault();pantallaLogin('recuperar')};
+  const vo=el.querySelector('#volver');if(vo)vo.onclick=x=>{x.preventDefault();pantallaLogin('login')};
   const f=el.querySelector('form');f.elements[0].focus();
   f.onsubmit=async x=>{x.preventDefault();const b=f.querySelector('button');b.disabled=true;const v=n=>f.elements[n]?.value.trim()||'';
     try{if(modo==='config')await api('POST','/api/configurar',{codigo:v('codigo'),nombre:v('nombre'),usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
+      else if(modo==='recuperar')await api('POST','/api/recuperar',{usuario:v('usuario').toLowerCase(),codigo:v('codigo'),nueva:f.elements.clave.value});
       else await api('POST','/api/login',{usuario:v('usuario').toLowerCase(),clave:f.elements.clave.value});
       YO=await api('GET','/api/yo');el.remove();despuesLogin()}
     catch(e){b.disabled=false;f.querySelector('.e').textContent=e.message||'No se pudo entrar.'}}}
